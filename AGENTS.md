@@ -27,9 +27,11 @@ Several studies may live here, each with its own scripts and data.
 
 ## Layout
 
-- `analysis/`: research code with intermediate data next to it (`data/`, `raw/`,
-  `cache/`, `out/`). Data stays out of git.
-- `scripts/`: helper dumps.
+- `analysis/pipeline/`: the reproducible build of the dataset; `analysis/adhoc/`:
+  scripts written for one moment (report tables, appendices, issue drafts, checks);
+  `analysis/notebooks/`: Jupyter notebooks for exploration and display.
+- `data/`: intermediate data for the analysis (extracted `*.jsonl` plus `raw/`,
+  `cache/`, `out/`), out of git.
 - `local-instructions/`: working notes, out of git.
 
 ## Working with code and data
@@ -56,7 +58,8 @@ Several studies may live here, each with its own scripts and data.
 - Linter: `ruff`, config in `pyproject.toml`. Before done:
   `uv run ruff check <changed files>`.
 - Run through `uv run`. Scripts using the GitHub API (`03`, `05`, `06`, `09`,
-  `16` in `analysis/`) need `GITHUB_TOKEN`.
+  `19_corpus` in `analysis/pipeline/`; `16` in `analysis/adhoc/`) need
+  `GITHUB_TOKEN`.
 - Docker only inside Docker, no host-side npm.
 
 ## Data and server
