@@ -11,6 +11,7 @@ Read-only against the database; writes only the CSV and PNGs below OUT_DIR.
 from __future__ import annotations
 
 import csv
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -20,9 +21,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from neo4j import GraphDatabase  # noqa: E402
 
-URI = "bolt://localhost:7688"
-AUTH = ("neo4j", "testtest")
-OUT_DIR = Path("data/cache/charts")
+URI = os.environ.get("NEO4J_URI", "bolt://neo4j:7687")
+AUTH = (os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", ""))
+OUT_DIR = Path(__file__).resolve().parents[2] / "data" / "cache" / "charts"
 
 QUERY = """MATCH (p:Person)-[:AUTHORED]->(pub:Publication)
 WITH p, count(DISTINCT pub.id) AS pubs, max(pub.year)-min(pub.year) AS span
