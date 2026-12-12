@@ -227,11 +227,11 @@ __marimo__/
 .vscode/
 
 # Analytics artifacts
-/analysis/forks/data
-/analysis/forks/raw
-/analysis/forks/cache
-/analysis/forks/out
-/analysis/forks/.probe
+/analysis/data
+/analysis/raw
+/analysis/cache
+/analysis/out
+/analysis/.probe
 /data
 /tmp
 

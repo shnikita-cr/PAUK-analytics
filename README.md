@@ -5,7 +5,7 @@
 
 ## Раскладка
 
-- `analysis/forks/` — скрипты `01`..`21` по форкам и производным репозиториям ИТМО,
+- `analysis/` — скрипты `01`..`21` по форкам и производным репозиториям ИТМО,
   от классификации до таблицы датасета. Промежуточные данные (`data/`, `raw/`, `cache/`,
   `out/`) лежат рядом и в git не идут.
 - `analysis/itmo_github_orgs.json` — список GitHub-организаций ИТМО, нужен скриптам `02` и `07`.
@@ -15,7 +15,7 @@
 ## Запуск
 
 ```bash
-uv run python analysis/forks/02_itmo_repos.py
+uv run python analysis/02_itmo_repos.py
 ```
 
 Скрипты с GitHub API (`03_forks.py`, `05_compare.py`, `06_prs.py`, `09_owners.py`,

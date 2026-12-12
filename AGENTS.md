@@ -53,7 +53,7 @@
 - Linter: `ruff`, конфиг в `pyproject.toml`. Перед «готово»:
   `uv run ruff check <изменённые файлы>`.
 - Запускай через `uv run`. Скрипты с GitHub API (`03`, `05`, `06`, `09`, `16`
-  в `analysis/forks/`) требуют `GITHUB_TOKEN`.
+  в `analysis/`) требуют `GITHUB_TOKEN`.
 - Docker только внутри Docker, без host-side npm.
 
 ## Данные и сервер
