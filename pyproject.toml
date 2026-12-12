@@ -1,7 +1,7 @@
 [project]
 name = "pauk-analytics"
 version = "0.0.1"
-description = "Analytics and research on reuse of ITMO open-source code"
+description = "Analytics and research on the PAUK project data"
 readme = "README.md"
 requires-python = ">=3.12"
 
@@ -41,6 +41,7 @@ indent-style = "space"
 
 [dependency-groups]
 dev = [
+    "jupyterlab>=4.4",
     "pre-commit>=4.7.0",
     "ruff>=0.17.7",
 ]
