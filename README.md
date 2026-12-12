@@ -12,10 +12,25 @@ data: MongoDB and Neo4j dumps.
   `02` and `07`.
 - `scripts/git_activity_to_csv.py`: commit history to CSV by branches.
 - `scripts/contact_analysis.py`: contacts against publication counts, reads Neo4j.
+- `compose.yml`: local MongoDB and Neo4j for the analysis.
 
-## Run
+## Local data
+
+Start the databases:
 
 ```bash
+docker compose up -d
+```
+
+Restore a dump fetched from the server into them. The fetch and load steps are in
+`docs/local-data.md`.
+
+Create `.env` from the example and export it before running the scripts, so they
+reach the local databases:
+
+```bash
+cp .env.example .env
+set -a; . ./.env; set +a
 uv run python analysis/02_itmo_repos.py
 ```
 
