@@ -19,7 +19,7 @@ services:
     image: neo4j:2026.05.0
     container_name: pauk-analytics-neo4j
     environment:
-      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-pauk-local}
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-pauk-local}
       NEO4J_server_memory_heap_max__size: ${NEO4J_HEAP:-1500m}
       NEO4J_server_memory_pagecache_size: ${NEO4J_PAGECACHE:-512m}
       NEO4J_db_query_default__language: CYPHER_25
