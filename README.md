@@ -22,3 +22,8 @@ uv run python analysis/02_itmo_repos.py
 Scripts using the GitHub API (`03_forks.py`, `05_compare.py`, `06_prs.py`,
 `09_owners.py`, `16_fedot_dependents.py`) need `GITHUB_TOKEN` and run through
 `uv run`.
+
+## Checks
+
+CI runs `uv run ruff check` and a syntax check on every push to `main` and every
+pull request. For a local hook, run `uv run pre-commit install` once.
