@@ -1,0 +1,76 @@
+# AGENTS.md
+
+Rules for an agent, and for a human opening this repository for the first time.
+
+## What this is
+
+Analytics over the PAUK project data: MongoDB and Neo4j dumps. Kept in a separate
+repository so PAUK stays a clean product repo. Runs on local dumps, issues no new
+requests to the live server.
+
+Several studies may live here, each with its own scripts and data.
+
+## General rules
+
+- Repository text is English: documentation, templates, comments, commit bodies.
+- Chat answers to the user are literary Russian, without slang or jargon (not
+  «влить», «влито», «мерж», «пуш»). Say "объединить" for a branch merge,
+  "отправить" for a push, "включить" for getting changes into a branch.
+- Keep calculation parameters, filters, dependencies and environment settings in
+  code and repository config files. No one-off manual edits or tuning that
+  bypasses the scripts.
+- Automate graph processing, dumps and report building so a repeat run needs no
+  manual steps.
+- Work through problems and hypotheses in the priority order the user sets. A
+  conclusion about an error or a data anomaly names the exact source and the
+  concrete fix.
+
+## Layout
+
+- `analysis/`: research code with intermediate data next to it (`data/`, `raw/`,
+  `cache/`, `out/`). Data stays out of git.
+- `scripts/`: helper dumps.
+- `local-instructions/`: working notes, out of git.
+
+## Working with code and data
+
+- Rely only on the current state of files on disk. Do not describe how the code
+  was structured before, and leave no notes in code or docstrings like "was here
+  before" or "legacy".
+- Before you mention a function, class, variable, CLI flag or path, read it with
+  the tools. If a file is missing, say so instead of guessing.
+- Before an analysis script, check the real schema and headers of the local files
+  or collections in `deploy-mongo-1` / `deploy-neo4j-1`, do not take fields from
+  memory.
+- Collect new features from the existing local dumps, with no new GitHub
+  requests.
+
+## Repository rules
+
+- Keep scripts in git, data and notes out of it. CSV and datasets sit next to the
+  data and land in `.gitignore`.
+- Code comments in English. Prefer docstrings to inline comments and explain
+  "why", not "what".
+- Run human-facing text (README, docs, notes, issue drafts) through the
+  `no-ai-slop` and `humanizer` skills before calling it done.
+- Linter: `ruff`, config in `pyproject.toml`. Before done:
+  `uv run ruff check <changed files>`.
+- Run through `uv run`. Scripts using the GitHub API (`03`, `05`, `06`, `09`,
+  `16` in `analysis/`) need `GITHUB_TOKEN`.
+- Docker only inside Docker, no host-side npm.
+
+## Data and server
+
+- Do not touch the live server. Local containers: `deploy-mongo-1`,
+  `deploy-neo4j-1`.
+- In issue drafts, state the graph capture date and the archive date.
+
+## Git
+
+- Commits and local operations (fetch, pull) are allowed as you work. Warn before
+  state-changing ones.
+- Commits: Conventional Commits, `type: short description`, atomic by meaning.
+- `main` is protected. Work happens only on separate branches (`feat/...`,
+  `fix/...`), no direct push to `main`.
+- Push and any changes on GitHub, including PRs, only on a direct request or clear
+  permission.
