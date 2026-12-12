@@ -1,22 +1,24 @@
 # PAUK-analytics
 
-Аналитика и исследования по переиспользованию открытого кода ИТМО.
-Работает поверх данных проекта PAUK: выгрузок MongoDB и Neo4j.
+Analytics and research on reuse of ITMO open-source code. Runs on the PAUK project
+data: MongoDB and Neo4j dumps.
 
-## Раскладка
+## Layout
 
-- `analysis/` — скрипты `01`..`21` по форкам и производным репозиториям ИТМО,
-  от классификации до таблицы датасета. Промежуточные данные (`data/`, `raw/`, `cache/`,
-  `out/`) лежат рядом и в git не идут.
-- `analysis/itmo_github_orgs.json` — список GitHub-организаций ИТМО, нужен скриптам `02` и `07`.
-- `scripts/git_activity_to_csv.py` — выгрузка истории коммитов в CSV по веткам.
-- `scripts/contact_analysis.py` — контакты против числа публикаций, читает Neo4j.
+- `analysis/`: scripts `01`..`21` on forks and derivative repositories of ITMO,
+  from classification to the dataset table. Intermediate data (`data/`, `raw/`,
+  `cache/`, `out/`) sits next to them and stays out of git.
+- `analysis/itmo_github_orgs.json`: ITMO GitHub organizations, needed by scripts
+  `02` and `07`.
+- `scripts/git_activity_to_csv.py`: commit history to CSV by branches.
+- `scripts/contact_analysis.py`: contacts against publication counts, reads Neo4j.
 
-## Запуск
+## Run
 
 ```bash
 uv run python analysis/02_itmo_repos.py
 ```
 
-Скрипты с GitHub API (`03_forks.py`, `05_compare.py`, `06_prs.py`, `09_owners.py`,
-`16_fedot_dependents.py`) требуют `GITHUB_TOKEN` и запускаются через `uv run`.
+Scripts using the GitHub API (`03_forks.py`, `05_compare.py`, `06_prs.py`,
+`09_owners.py`, `16_fedot_dependents.py`) need `GITHUB_TOKEN` and run through
+`uv run`.

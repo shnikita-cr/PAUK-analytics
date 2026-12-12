@@ -1,74 +1,74 @@
 # AGENTS.md
 
-Правила для агента и для человека, впервые открывшего репозиторий.
+Rules for an agent, and for a human opening this repository for the first time.
 
-## Что это
+## What this is
 
-Аналитика по данным проекта PAUK: выгрузкам MongoDB и Neo4j. Ведётся отдельно,
-чтобы PAUK оставался чистым продуктовым репозиторием. Работает на локальных
-выгрузках, новых запросов к живому серверу не делает.
+Analytics over the PAUK project data: MongoDB and Neo4j dumps. Kept in a separate
+repository so PAUK stays a clean product repo. Runs on local dumps, issues no new
+requests to the live server.
 
-Здесь могут жить разные исследования, каждое со своим набором скриптов и данных.
+Several studies may live here, each with its own scripts and data.
 
-## Общие правила работы
+## General rules
 
-- Ответы, пояснения и выводы пиши на грамотном литературном русском языке, без
-  сленга, жаргона и транслитерации. Это правило действует и в переписке.
-- Не используй «мерж», «пуш», «влить», «влито» и другой жаргон. Слияние веток
-  называй «объединить», отправку изменений «отправить», попадание изменений в
-  ветку «включить».
-- Параметры расчётов, фильтры, зависимости и настройки окружения держи в коде и
-  конфигах репозитория. Разовых ручных правок и подбора параметров в обход
-  скриптов быть не должно.
-- Этапы обработки графа, выгрузки и построения отчётов автоматизируй так, чтобы
-  повторный запуск исследования не требовал ручных действий.
-- Проблемы и гипотезы разбирай в порядке приоритета, заданном пользователем.
-  Вывод по ошибке или аномалии данных должен называть точный источник проблемы и
-  конкретный способ исправления.
+- Repository text is English: documentation, templates, comments, commit bodies.
+- Chat answers to the user are literary Russian, without slang or jargon (not
+  «влить», «влито», «мерж», «пуш»). Say "объединить" for a branch merge,
+  "отправить" for a push, "включить" for getting changes into a branch.
+- Keep calculation parameters, filters, dependencies and environment settings in
+  code and repository config files. No one-off manual edits or tuning that
+  bypasses the scripts.
+- Automate graph processing, dumps and report building so a repeat run needs no
+  manual steps.
+- Work through problems and hypotheses in the priority order the user sets. A
+  conclusion about an error or a data anomaly names the exact source and the
+  concrete fix.
 
-## Раскладка
+## Layout
 
-- `analysis/`: код исследований и промежуточные данные рядом с ним (`data/`,
-  `raw/`, `cache/`, `out/`). Данные в git не идут.
-- `scripts/`: вспомогательные выгрузки.
-- `local-instructions/`: рабочие заметки, в git не идут.
+- `analysis/`: research code with intermediate data next to it (`data/`, `raw/`,
+  `cache/`, `out/`). Data stays out of git.
+- `scripts/`: helper dumps.
+- `local-instructions/`: working notes, out of git.
 
-## Работа с кодом и данными
+## Working with code and data
 
-- Опирайся только на текущее состояние файлов на диске. Не описывай, как код был
-  устроен раньше, и не оставляй в коде и docstring пометок вроде «раньше здесь
-  было» или «legacy».
-- Прежде чем ссылаться на функцию, класс, переменную, CLI-флаг или путь,
-  прочитай его через инструменты. Если файла нет, скажи об этом, а не угадывай.
-- Перед скриптом анализа проверь реальную схему и заголовки локальных файлов
-  или коллекций в `deploy-mongo-1` / `deploy-neo4j-1`, не бери поля по памяти.
-- Новые признаки собирай из уже имеющихся локальных выгрузок, без новых
-  запросов к GitHub.
+- Rely only on the current state of files on disk. Do not describe how the code
+  was structured before, and leave no notes in code or docstrings like "was here
+  before" or "legacy".
+- Before you mention a function, class, variable, CLI flag or path, read it with
+  the tools. If a file is missing, say so instead of guessing.
+- Before an analysis script, check the real schema and headers of the local files
+  or collections in `deploy-mongo-1` / `deploy-neo4j-1`, do not take fields from
+  memory.
+- Collect new features from the existing local dumps, with no new GitHub
+  requests.
 
-## Правила репозитория
+## Repository rules
 
-- Скрипты храни в git, данные и записки вне него. CSV и датасеты лежат рядом с
-  данными и попадают в `.gitignore`.
-- Комментарии в коде на английском. Предпочитай docstring инлайновому
-  комментарию и поясняй «почему», а не «что».
-- Текст для людей (README, доки, записки, черновики issue) прогоняй через
-  скиллы `no-ai-slop` и `humanizer` перед «готово».
-- Linter: `ruff`, конфиг в `pyproject.toml`. Перед «готово»:
-  `uv run ruff check <изменённые файлы>`.
-- Запускай через `uv run`. Скрипты с GitHub API (`03`, `05`, `06`, `09`, `16`
-  в `analysis/`) требуют `GITHUB_TOKEN`.
-- Docker только внутри Docker, без host-side npm.
+- Keep scripts in git, data and notes out of it. CSV and datasets sit next to the
+  data and land in `.gitignore`.
+- Code comments in English. Prefer docstrings to inline comments and explain
+  "why", not "what".
+- Run human-facing text (README, docs, notes, issue drafts) through the
+  `no-ai-slop` and `humanizer` skills before calling it done.
+- Linter: `ruff`, config in `pyproject.toml`. Before done:
+  `uv run ruff check <changed files>`.
+- Run through `uv run`. Scripts using the GitHub API (`03`, `05`, `06`, `09`,
+  `16` in `analysis/`) need `GITHUB_TOKEN`.
+- Docker only inside Docker, no host-side npm.
 
-## Данные и сервер
+## Data and server
 
-- Живой сервер не трогай. Локальные контейнеры: `deploy-mongo-1`,
+- Do not touch the live server. Local containers: `deploy-mongo-1`,
   `deploy-neo4j-1`.
-- В черновиках issue указывай дату снятия графа и дату архива.
+- In issue drafts, state the graph capture date and the archive date.
 
 ## Git
 
-- Коммиты и локальные операции (fetch, pull) разрешены по ходу работы. Перед
-  изменяющими операциями предупреди.
-- Коммиты: Conventional Commits, `type: short description`, атомарные по смыслу.
-- Пуш и любые изменения на GitHub, включая PR, только по прямой просьбе или с
-  явного разрешения.
+- Commits and local operations (fetch, pull) are allowed as you work. Warn before
+  state-changing ones.
+- Commits: Conventional Commits, `type: short description`, atomic by meaning.
+- Push and any changes on GitHub, including PRs, only on a direct request or clear
+  permission.
