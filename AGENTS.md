@@ -70,5 +70,7 @@ Several studies may live here, each with its own scripts and data.
 - Commits and local operations (fetch, pull) are allowed as you work. Warn before
   state-changing ones.
 - Commits: Conventional Commits, `type: short description`, atomic by meaning.
+- `main` is protected. Work happens only on separate branches (`feat/...`,
+  `fix/...`), no direct push to `main`.
 - Push and any changes on GitHub, including PRs, only on a direct request or clear
   permission.
