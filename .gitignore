@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# IDE
+.idea/
+.vscode/
+
+# Analytics artifacts
+/analysis/data
+/analysis/raw
+/analysis/cache
+/analysis/out
+/analysis/.probe
+/data
+/tmp
+
+# Local notes
+/local-instructions/
