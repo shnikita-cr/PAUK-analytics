@@ -79,7 +79,7 @@ def main() -> None:
     orgs = {
         item["login"].casefold()
         for item in json.loads(
-            (Path(__file__).resolve().parent.parent / "itmo_github_orgs.json").read_text(encoding="utf-8")
+            (Path(__file__).resolve().parent / "itmo_github_orgs.json").read_text(encoding="utf-8")
         )["organizations"]
     }
 

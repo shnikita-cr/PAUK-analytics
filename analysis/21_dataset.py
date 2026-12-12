@@ -640,7 +640,7 @@ def write_readme(rows: list[dict]) -> None:
         "# Набор данных для предиктивной аналитики",
         "",
         f"Файл: `analytics_dataset.csv`, строк: {len(rows)}, столбцов: {len(FIELDNAMES)}.",
-        "Сборка: `analysis/forks/21_dataset.py`.",
+        "Сборка: `analysis/21_dataset.py`.",
         "",
         "## Источники",
         "",
