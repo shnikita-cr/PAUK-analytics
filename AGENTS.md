@@ -40,8 +40,8 @@ Several studies may live here, each with its own scripts and data.
 - Before you mention a function, class, variable, CLI flag or path, read it with
   the tools. If a file is missing, say so instead of guessing.
 - Before an analysis script, check the real schema and headers of the local files
-  or collections in `deploy-mongo-1` / `deploy-neo4j-1`, do not take fields from
-  memory.
+  or collections in `pauk-analytics-mongo` / `pauk-analytics-neo4j`, do not take
+  fields from memory.
 - Collect new features from the existing local dumps, with no new GitHub
   requests.
 
@@ -61,8 +61,9 @@ Several studies may live here, each with its own scripts and data.
 
 ## Data and server
 
-- Do not touch the live server. Local containers: `deploy-mongo-1`,
-  `deploy-neo4j-1`.
+- Do not touch the live server. Local containers: `pauk-analytics-mongo`,
+  `pauk-analytics-neo4j`, started by `compose.yml`.
+- Refresh local data with `docs/local-data.md`.
 - In issue drafts, state the graph capture date and the archive date.
 
 ## Git
