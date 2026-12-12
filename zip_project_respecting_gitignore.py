@@ -23,8 +23,7 @@ def run_git_ls_files(project_root: Path, include_untracked: bool) -> list[Path]:
     result = subprocess.run(
         command,
         cwd=project_root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
 
