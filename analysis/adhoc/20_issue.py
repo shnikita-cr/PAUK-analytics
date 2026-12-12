@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
-DATA = BASE / "data"
+BASE = Path(__file__).resolve().parents[2] / "data"
+DATA = BASE
 OUT = BASE / "out"
 OUT.mkdir(parents=True, exist_ok=True)
 

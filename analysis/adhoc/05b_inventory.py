@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(__file__).resolve().parents[2] / "data"
 
 repos = json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8"))
 total = sum(len(r["forks"]) for r in repos)

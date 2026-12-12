@@ -6,8 +6,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent / "data"
-OUT = Path(__file__).resolve().parent / "out"
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = Path(__file__).resolve().parents[2] / "data" / "out"
 
 rows = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
 by_id = {row["id"]: row for row in rows}

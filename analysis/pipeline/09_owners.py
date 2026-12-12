@@ -7,7 +7,7 @@ from pathlib import Path
 
 import gh  # noqa: E402
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 def main() -> None:

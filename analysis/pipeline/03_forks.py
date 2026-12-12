@@ -7,8 +7,8 @@ from pathlib import Path
 
 import gh  # noqa: E402
 
-DATA = Path(__file__).resolve().parent / "data"
-RAW = Path(__file__).resolve().parent / "raw"
+DATA = Path(__file__).resolve().parents[2] / "data"
+RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
 
 

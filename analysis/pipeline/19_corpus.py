@@ -18,8 +18,8 @@ from pathlib import Path
 
 import gh  # noqa: E402
 
-BASE = Path(__file__).resolve().parent
-DATA = BASE / "data"
+BASE = Path(__file__).resolve().parents[2] / "data"
+DATA = BASE
 RAW = BASE / "raw" / "corpus"
 RAW.mkdir(parents=True, exist_ok=True)
 

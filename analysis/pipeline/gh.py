@@ -11,7 +11,7 @@ import requests
 
 API = "https://api.github.com"
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
-CACHE = Path(__file__).resolve().parent / "cache"
+CACHE = Path(__file__).resolve().parents[2] / "data" / "cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 
 session = requests.Session()

@@ -8,8 +8,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-DATA = ROOT / "data"
+ROOT = Path(__file__).resolve().parents[2] / "data"
+DATA = ROOT
 OUT = ROOT / "out"
 
 PANEL_PATH = OUT / "panel.json"

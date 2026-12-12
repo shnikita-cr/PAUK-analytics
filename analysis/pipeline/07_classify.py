@@ -7,8 +7,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent / "data"
-OUT = Path(__file__).resolve().parent / "out"
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = Path(__file__).resolve().parents[2] / "data" / "out"
 OUT.mkdir(parents=True, exist_ok=True)
 
 SOURCE_EXT = {
@@ -79,7 +79,7 @@ def main() -> None:
     orgs = {
         item["login"].casefold()
         for item in json.loads(
-            (Path(__file__).resolve().parent / "itmo_github_orgs.json").read_text(encoding="utf-8")
+            (Path(__file__).resolve().parents[1] / "itmo_github_orgs.json").read_text(encoding="utf-8")
         )["organizations"]
     }
 

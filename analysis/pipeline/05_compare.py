@@ -13,8 +13,8 @@ from pathlib import Path
 
 import gh  # noqa: E402
 
-RAW = Path(__file__).resolve().parent / "raw"
-DATA = Path(__file__).resolve().parent / "data"
+RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
+DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 def compare_record(fork: dict, upstream_owner: str, upstream_name: str, base: str) -> dict:
