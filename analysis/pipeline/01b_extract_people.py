@@ -8,7 +8,7 @@ from pathlib import Path
 
 from neo4j import GraphDatabase
 
-OUT = Path(__file__).resolve().parent / "data"
+OUT = Path(__file__).resolve().parents[2] / "data"
 OUT.mkdir(parents=True, exist_ok=True)
 
 driver = GraphDatabase.driver(

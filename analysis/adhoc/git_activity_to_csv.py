@@ -12,7 +12,7 @@ login that matches another address' author name is the same person - that is a
 proof, not a guess. Anything left ambiguous goes to `identity_review.csv`
 instead of being merged silently.
 
-Run: python scripts/git_activity_to_csv.py [--out data/cache/git_activity]
+Run: python analysis/adhoc/git_activity_to_csv.py [--out data/cache/git_activity]
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 BASE = "main"
 NOREPLY = "users.noreply.github.com"
 

@@ -16,8 +16,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
-DATA = BASE / "data"
+BASE = Path(__file__).resolve().parents[2] / "data"
+DATA = BASE
 OUT = BASE / "out"
 OUT.mkdir(parents=True, exist_ok=True)
 GITHUB = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")

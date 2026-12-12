@@ -8,8 +8,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent / "data"
-OUT = Path(__file__).resolve().parent / "out"
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = Path(__file__).resolve().parents[2] / "data" / "out"
 
 forks = json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8"))
 panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))
