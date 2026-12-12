@@ -234,3 +234,6 @@ __marimo__/
 /analysis/forks/.probe
 /data
 /tmp
+
+# Local notes
+/local-instructions/
