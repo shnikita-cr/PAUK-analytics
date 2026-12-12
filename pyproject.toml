@@ -41,6 +41,7 @@ indent-style = "space"
 
 [dependency-groups]
 dev = [
+    "jupyterlab>=4.4",
     "pre-commit>=4.7.0",
     "ruff>=0.17.7",
 ]
