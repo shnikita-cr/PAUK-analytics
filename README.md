@@ -1,17 +1,17 @@
 # PAUK-analytics
 
-Analytics and research on reuse of ITMO open-source code. Runs on the PAUK project
-data: MongoDB and Neo4j dumps.
+Analytics and research on the PAUK project data: MongoDB and Neo4j dumps.
 
 ## Layout
 
-- `analysis/`: scripts `01`..`21` on forks and derivative repositories of ITMO,
-  from classification to the dataset table. Intermediate data (`data/`, `raw/`,
-  `cache/`, `out/`) sits next to them and stays out of git.
-- `analysis/itmo_github_orgs.json`: ITMO GitHub organizations, needed by scripts
-  `02` and `07`.
-- `scripts/git_activity_to_csv.py`: commit history to CSV by branches.
-- `scripts/contact_analysis.py`: contacts against publication counts, reads Neo4j.
+- `analysis/pipeline/`: reproducible build of the dataset — extraction,
+  classification, the fork panel and the dataset table.
+- `analysis/adhoc/`: scripts written for one moment — report tables, appendices,
+  issue drafts, commit-history and contact dumps, one-off checks.
+- `analysis/notebooks/`: Jupyter notebooks for exploration and display.
+- `analysis/itmo_github_orgs.json`: ITMO organizations needed by `02` and `07`.
+- `data/`: intermediate data for the analysis — extracted `*.jsonl` plus `raw/`,
+  `cache/` and `out/`. Stays out of git.
 - `compose.yml`: local MongoDB and Neo4j for the analysis.
 
 ## Local data
@@ -31,12 +31,12 @@ reach the local databases:
 ```bash
 cp .env.example .env
 set -a; . ./.env; set +a
-uv run python analysis/02_itmo_repos.py
+uv run python analysis/pipeline/02_itmo_repos.py
 ```
 
-Scripts using the GitHub API (`03_forks.py`, `05_compare.py`, `06_prs.py`,
-`09_owners.py`, `16_fedot_dependents.py`) need `GITHUB_TOKEN` and run through
-`uv run`.
+Scripts using the GitHub API (`pipeline/03_forks.py`, `pipeline/05_compare.py`,
+`pipeline/06_prs.py`, `pipeline/09_owners.py`, `pipeline/19_corpus.py`,
+`adhoc/16_fedot_dependents.py`) need `GITHUB_TOKEN` and run through `uv run`.
 
 ## Checks
 
