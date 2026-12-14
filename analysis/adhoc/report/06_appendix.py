@@ -1,12 +1,9 @@
 """Appendix lists for every funnel stage of the report.
 
-Deterministic: reads the extracted JSONL under `data/`, the derived ownership
-table `data/repo_ownership.json` and `out/population.json`, and writes
-`out/appendix.md`. Two funnels live in the report and both are covered here:
-the corpus selection over `IMPLEMENTS` (288 -> 122 -> 119 -> 105) and the
-mention channel over `MENTIONS_LINK` (629 links). Repository identifiers are
-converted to `owner/name` through the URLs in `graph_repositories.jsonl`;
-unresolved mention links are listed by the URLs saved on the relation.
+Reads the extracted JSONL, `data/repo_ownership.json` and `out/population.json`
+and writes `out/appendix.md`: the corpus selection over `IMPLEMENTS` and the
+mention channel over `MENTIONS_LINK`. Deterministic, so every repository kept
+or dropped in the report can be traced back to a name.
 """
 
 from __future__ import annotations
@@ -16,9 +13,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parents[2] / "data"
-DATA = BASE
-OUT = BASE / "out"
+DATA = Path(__file__).resolve().parents[3] / "data"
+OUT = DATA / "out"
 OUT.mkdir(parents=True, exist_ok=True)
 GITHUB = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 
@@ -54,7 +50,7 @@ def main() -> None:
     lines = [
         "# Приложение: списки этапов воронки\n",
         "Снимок 2026-11-20. Источник — `data/*.jsonl` (выгрузка `01_extract.py`), "
-        "`data/repo_ownership.json`, `out/population.json`; сборка — `19_appendix.py`.\n",
+        "`data/repo_ownership.json`, `out/population.json`; сборка — `report/06_appendix.py`.\n",
         "## Отбор корпуса (`IMPLEMENTS`)\n",
         "Репозитории, реализующие публикации ИТМО (`IMPLEMENTS`), и их отсев.\n",
         "| Этап | Репозиториев |",

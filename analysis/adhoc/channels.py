@@ -1,4 +1,8 @@
-"""Feasibility of a reuse target built from the channels available to PAUK."""
+"""Feasibility of a reuse target built from the channels available to PAUK.
+
+Counts what each channel (forks, scientific mentions) would contribute, so the
+target is chosen by the data before the modelling starts.
+"""
 
 from __future__ import annotations
 

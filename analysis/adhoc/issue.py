@@ -1,8 +1,9 @@
-"""Prepare the three datasets to report to PAUK, as one markdown file.
+"""Prepare the datasets to report to PAUK, as one markdown file.
 
-Reads only the extracted JSONL under `data/` plus `out/population.json`, so the
-result is reproducible from a snapshot. Writes `out/issue_pauk.md`; the issue
-itself is opened by the researcher after checking against a live snapshot.
+Reads the extracted JSONL plus `out/population.json`, so the result is
+reproducible from a snapshot, and writes `out/issue_pauk.md`. The graph defects
+found in the study belong to PAUK; the issue is opened by the researcher after
+checking the file against a live snapshot.
 """
 
 from __future__ import annotations
@@ -10,9 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parents[2] / "data"
-DATA = BASE
-OUT = BASE / "out"
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = DATA / "out"
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -45,7 +45,7 @@ def main() -> None:
 
     lines = [
         "# Данные для issue в PAUK\n",
-        "Снимок 2026-11-20. Сгенерировано `20_issue.py`; перед заведением issue "
+        "Снимок 2026-11-20. Сгенерировано `issue.py`; перед заведением issue "
         "проверить на живом снимке.\n",
         f"## 1. Неразрешённые `LinkCandidate`: {len(candidates)}\n",
         "Ссылки на код, не сведённые к узлу `Repository`; «публикация — URL».\n",

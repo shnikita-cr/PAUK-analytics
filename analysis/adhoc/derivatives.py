@@ -1,4 +1,8 @@
-"""Show the evidence behind every derivative candidate."""
+"""Show the evidence behind every derivative candidate.
+
+Each candidate is printed with its own commits and touched files, so a
+derivative verdict can be checked by hand instead of trusted.
+"""
 
 from __future__ import annotations
 
