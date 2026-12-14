@@ -52,6 +52,8 @@ Several studies may live here, each with its own scripts and data.
 
 - Keep scripts in git, data and notes out of it. CSV and datasets sit next to the
   data and land in `.gitignore`.
+- Notebook outputs stay in the file. Commit a notebook as it ran, results and
+  images included, so the counts can be read without running the kernel again.
 - Code comments in English. Prefer docstrings to inline comments and explain
   "why", not "what".
 - Run human-facing text (README, docs, notes, issue drafts) through the
