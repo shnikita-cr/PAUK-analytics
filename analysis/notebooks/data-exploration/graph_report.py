@@ -188,6 +188,45 @@ def frequent_values(frame: pd.DataFrame, max_distinct: int = 25, top: int = 5) -
     return pd.DataFrame(rows)
 
 
+def column_kinds(frame: pd.DataFrame) -> dict[str, str]:
+    """What each column holds: `numeric`, `date`, `list`, `bool` or `text`.
+
+    A column counts as a date when almost every filled value parses as one, which
+    is how a date kept as a string is told from a name or a description.
+    """
+    return {column: _kind(frame[column]) for column in frame.columns}
+
+
+def _kind(series: pd.Series) -> str:
+    """The kind of one column, judged from the values it holds."""
+    values = [value for value in series if is_filled(value)]
+    if not values:
+        return "text"
+    if all(isinstance(value, (list, tuple, set)) for value in values):
+        return "list"
+    if all(isinstance(value, bool) for value in values):
+        return "bool"
+    if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in values):
+        return "numeric"
+    parsed = pd.to_datetime(pd.Series([str(value) for value in values]), format="mixed", errors="coerce", utc=True)
+    return "date" if parsed.notna().mean() >= 0.9 else "text"
+
+
+def timeline(frame: pd.DataFrame, field: str) -> pd.DataFrame:
+    """A date column counted by year, oldest first; unparsable values dropped."""
+    stamped = frame[field].map(lambda value: str(value) if is_filled(value) else None)
+    years = pd.to_datetime(stamped, format="mixed", errors="coerce", utc=True).dt.year.dropna().astype(int)
+    counts = years.value_counts().sort_index()
+    return pd.DataFrame({"year": counts.index, "count": counts.to_numpy()})
+
+
+def list_lengths(frame: pd.DataFrame, field: str) -> pd.DataFrame:
+    """How many items each list value carries, as a distribution."""
+    lengths = frame[field].map(lambda value: len(value) if isinstance(value, (list, tuple, set)) else None)
+    counts = lengths.dropna().astype(int).value_counts().sort_index()
+    return pd.DataFrame({"length": counts.index, "count": counts.to_numpy()})
+
+
 def endpoint_pairs(frame: pd.DataFrame) -> pd.DataFrame:
     """Counts per (from label, to label) pair; empty unless both columns are present."""
     if not {"from_type", "to_type"} <= set(frame.columns):
@@ -202,6 +241,23 @@ def endpoint_pairs(frame: pd.DataFrame) -> pd.DataFrame:
         .reset_index(name="count")
         .sort_values("count", ascending=False, ignore_index=True)
     )
+
+
+def mentions_label(frame: pd.DataFrame, label: str) -> pd.DataFrame:
+    """Rows of an endpoint projection whose `from_type` or `to_type` is `label`.
+
+    The columns hold either a single label (an `Endpoints`-style query) or a
+    list (the raw `labels()` of a per-type query), so both are accepted.
+    """
+    if not {"from_type", "to_type"} <= set(frame.columns):
+        return frame.iloc[0:0]
+
+    def carries(value: object) -> bool:
+        parts = value if isinstance(value, (list, tuple)) else [value]
+        return label in [str(part) for part in parts]
+
+    mask = frame["from_type"].map(carries) | frame["to_type"].map(carries)
+    return frame[mask].reset_index(drop=True)
 
 
 def _label(value: object) -> str:
