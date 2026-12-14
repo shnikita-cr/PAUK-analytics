@@ -1,4 +1,4 @@
-// Which channels each repository sits in, one row per repository.
+// Which relationships each repository sits in, one row per repository.
 MATCH (r:Repository)
 CALL (r) {
   OPTIONAL MATCH (m:Publication)-[:MENTIONS_LINK]->(r)
