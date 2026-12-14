@@ -139,10 +139,14 @@ def field_coverage(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("filled", ascending=False, ignore_index=True)
 
 
-def field_summary(presence: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
+def field_summary(
+    presence: pd.DataFrame, rows: pd.DataFrame, required: dict[str, bool] | None = None
+) -> pd.DataFrame:
     """Presence (a `keys(n)` query) and filled coverage (a projection) in one table.
 
     The first two columns of `presence` are read as field name and count.
+    `required` carries the mandatory flag per field, as the schema query reports
+    it; without it the table has no such column and the plot stays one colour.
     """
     total = len(rows)
     coverage = field_coverage(rows).set_index("field")
@@ -155,10 +159,14 @@ def field_summary(presence: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
     summary["filled"] = summary["filled"].fillna(0).astype(int)
     summary["present"] = summary["present"].fillna(0).astype(int)
     summary["share"] = (summary["filled"] / summary["total"]).round(4)
+    columns = ["field", "present", "filled", "total", "share"]
+    if required is not None:
+        summary["required"] = [bool(required.get(field, False)) for field in summary.index]
+        columns.insert(1, "required")
     return (
         summary.reset_index()
         .rename(columns={"index": "field"})
-        .loc[:, ["field", "present", "filled", "total", "share"]]
+        .loc[:, columns]
         .sort_values("filled", ascending=False, ignore_index=True)
     )
 
