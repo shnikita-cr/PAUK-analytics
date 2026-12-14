@@ -1,4 +1,9 @@
-"""Inventory of the collected fork lists: counts, gaps and errors."""
+"""Inventory of the collected fork lists: counts, gaps and errors.
+
+Shows where the API collection is incomplete and where PAUK's own `forks_num`
+disagrees with the live count, so the coverage limits are known before any
+number is reported.
+"""
 
 from __future__ import annotations
 

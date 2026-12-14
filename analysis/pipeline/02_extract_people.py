@@ -1,4 +1,8 @@
-"""Export the authorship and department edges used to judge independence."""
+"""Export the authorship and department edges used to judge independence.
+
+A fork counts as independent reuse only when its owner shares no author with
+the upstream, so the person side of the graph has to be in the local files.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +12,8 @@ from pathlib import Path
 
 from neo4j import GraphDatabase
 
-OUT = Path(__file__).resolve().parents[2] / "data"
-OUT.mkdir(parents=True, exist_ok=True)
+DATA = Path(__file__).resolve().parents[2] / "data"
+DATA.mkdir(parents=True, exist_ok=True)
 
 driver = GraphDatabase.driver(
     os.environ.get("NEO4J_URI", "bolt://neo4j:7687"),
@@ -20,7 +24,7 @@ driver = GraphDatabase.driver(
 def dump(name: str, query: str) -> None:
     with driver.session() as session:
         rows = [dict(record) for record in session.run(query)]
-    path = OUT / f"{name}.jsonl"
+    path = DATA / f"{name}.jsonl"
     with path.open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")

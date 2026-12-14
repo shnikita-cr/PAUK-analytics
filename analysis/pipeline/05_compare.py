@@ -3,7 +3,8 @@
 `ahead_by` comes from GitHub's comparison of the upstream branch with the
 fork branch: commits present in the fork and absent upstream. Files and commit
 authors come from the same response, so one request gives both the size and
-the authorship of the divergence.
+the authorship of the divergence. A fork that never diverged adds nothing to
+the reuse count.
 """
 
 from __future__ import annotations

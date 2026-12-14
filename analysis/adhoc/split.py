@@ -1,4 +1,8 @@
-"""Descriptive split: repositories with and without fork-based reuse."""
+"""Descriptive split: repositories with and without fork-based reuse.
+
+Shows what separates the two groups, which is the first picture of what the
+model has to explain.
+"""
 
 from __future__ import annotations
 

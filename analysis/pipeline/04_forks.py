@@ -1,4 +1,8 @@
-"""Collect the full fork list of every ITMO scientific repository."""
+"""Collect the full fork list of every ITMO scientific repository.
+
+Forks are the main reuse channel the study measures, so this list decides
+where the later steps look for divergence.
+"""
 
 from __future__ import annotations
 

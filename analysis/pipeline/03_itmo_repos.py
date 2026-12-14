@@ -2,7 +2,8 @@
 
 A repository is ITMO's when its owner is an ITMO account by one of the
 project's own signals: a Person.github match, the curated organization
-catalog, or ITMO in the organization login.
+catalog, or ITMO in the organization login. Only these repositories are
+measured later, so this choice sets what the study can see.
 """
 
 from __future__ import annotations

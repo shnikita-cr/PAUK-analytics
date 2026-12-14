@@ -7,9 +7,11 @@ Analytics and research on the PAUK project data: MongoDB and Neo4j dumps.
 - `analysis/pipeline/`: reproducible build of the dataset — extraction,
   classification, the fork panel and the dataset table.
 - `analysis/adhoc/`: scripts written for one moment — report tables, appendices,
-  issue drafts, commit-history and contact dumps, one-off checks.
+  issue drafts, commit-history and contact dumps, one-off checks. Scripts that
+  share a goal sit in a numbered subfolder (`report/`, `fedot/`); the rest stay
+  in `analysis/adhoc/` without a number.
 - `analysis/notebooks/`: Jupyter notebooks for exploration and display.
-- `analysis/itmo_github_orgs.json`: ITMO organizations needed by `02` and `07`.
+- `analysis/itmo_github_orgs.json`: ITMO organizations needed by `03` and `08`.
 - `data/`: intermediate data for the analysis — extracted `*.jsonl` plus `raw/`,
   `cache/` and `out/`. Stays out of git.
 - `compose.yml`: local MongoDB and Neo4j for the analysis.
@@ -31,12 +33,12 @@ reach the local databases:
 ```bash
 cp .env.example .env
 set -a; . ./.env; set +a
-uv run python analysis/pipeline/02_itmo_repos.py
+uv run python analysis/pipeline/03_itmo_repos.py
 ```
 
-Scripts using the GitHub API (`pipeline/03_forks.py`, `pipeline/05_compare.py`,
-`pipeline/06_prs.py`, `pipeline/09_owners.py`, `pipeline/19_corpus.py`,
-`adhoc/16_fedot_dependents.py`) need `GITHUB_TOKEN` and run through `uv run`.
+Scripts using the GitHub API (`pipeline/04_forks.py`, `pipeline/05_compare.py`,
+`pipeline/06_prs.py`, `pipeline/07_owners.py`, `pipeline/10_corpus.py`,
+`adhoc/fedot/02_dependents.py`) need `GITHUB_TOKEN` and run through `uv run`.
 
 ## Checks
 
