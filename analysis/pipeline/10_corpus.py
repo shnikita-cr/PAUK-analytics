@@ -1,10 +1,10 @@
-"""Wide corpus: every repository in the PAUK graph plus every repository of the
-organizations listed in the open-source-ops examples.
+"""Build the wide corpus: every repository in the PAUK graph plus every
+repository of the organizations listed in the open-source-ops examples.
 
-The lists are markdown files with links to GitHub organizations and single
-repositories. Organization links are expanded through the GitHub API; single
-repository links are taken as they are. The result is one JSONL file with the
-source of every row, so the corpus stays reproducible and auditable.
+The lists are markdown files with links to organizations and single
+repositories; organization links are expanded through the GitHub API. One JSONL
+row per repository with the source of that row, so the corpus stays
+reproducible and auditable. Independent of the dataset build.
 """
 
 from __future__ import annotations
@@ -18,9 +18,8 @@ from pathlib import Path
 
 import gh  # noqa: E402
 
-BASE = Path(__file__).resolve().parents[2] / "data"
-DATA = BASE
-RAW = BASE / "raw" / "corpus"
+DATA = Path(__file__).resolve().parents[2] / "data"
+RAW = DATA / "raw" / "corpus"
 RAW.mkdir(parents=True, exist_ok=True)
 
 LISTS_REPO = "aimclub/open-source-ops"

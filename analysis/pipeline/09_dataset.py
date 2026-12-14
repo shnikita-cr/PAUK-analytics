@@ -1,4 +1,9 @@
-"""Build the predictive analytics dataset from the fork analysis outputs."""
+"""Build the predictive analytics dataset from the fork analysis outputs.
+
+One row per repository and year, with features fixed at the end of the year
+and binary targets for the next one. This table is the input to the modelling
+study.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +13,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2] / "data"
-DATA = ROOT
-OUT = ROOT / "out"
+DATA = Path(__file__).resolve().parents[2] / "data"
+OUT = DATA / "out"
 
 PANEL_PATH = OUT / "panel.json"
 FORKS_PATH = OUT / "forks_classified.json"
@@ -640,7 +644,7 @@ def write_readme(rows: list[dict]) -> None:
         "# Набор данных для предиктивной аналитики",
         "",
         f"Файл: `analytics_dataset.csv`, строк: {len(rows)}, столбцов: {len(FIELDNAMES)}.",
-        "Сборка: `analysis/pipeline/21_dataset.py`.",
+        "Сборка: `analysis/pipeline/09_dataset.py`.",
         "",
         "## Источники",
         "",

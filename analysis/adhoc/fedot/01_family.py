@@ -1,11 +1,16 @@
-"""Where the named FEDOT-derived repositories sit in the PAUK data."""
+"""Where the named FEDOT-derived repositories sit in the PAUK data.
+
+FEDOT is the largest known reuse case; the script collects what the graph
+holds about each named repository and its publications, so the FEDOT cases in
+the report come from the data rather than from memory.
+"""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
+DATA = Path(__file__).resolve().parents[3] / "data"
 
 
 def load(name: str) -> list[dict]:

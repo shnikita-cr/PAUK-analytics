@@ -1,12 +1,16 @@
-"""Pick the examples quoted in the report."""
+"""Pick the examples quoted in the report.
+
+Every example is printed with the fact that justifies it, so the report text
+can be checked against the data one line at a time.
+"""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-OUT = Path(__file__).resolve().parents[2] / "data" / "out"
+DATA = Path(__file__).resolve().parents[3] / "data"
+OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
 forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in population]
 

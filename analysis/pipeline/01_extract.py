@@ -1,6 +1,7 @@
-"""Dump the graph and document data the fork analysis needs.
+"""Dump the PAUK graph and document data into JSONL files under `data/`.
 
-Read-only: the script touches neither MongoDB nor Neo4j beyond queries.
+The only step that reads the two databases; everything after it works from
+these files, so one snapshot is enough for a full run. Read-only.
 """
 
 from __future__ import annotations
@@ -12,12 +13,12 @@ from pathlib import Path
 import pymongo
 from neo4j import GraphDatabase
 
-OUT = Path(__file__).resolve().parents[2] / "data"
-OUT.mkdir(parents=True, exist_ok=True)
+DATA = Path(__file__).resolve().parents[2] / "data"
+DATA.mkdir(parents=True, exist_ok=True)
 
 
 def dump(name: str, rows: list[dict]) -> None:
-    path = OUT / f"{name}.jsonl"
+    path = DATA / f"{name}.jsonl"
     with path.open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
