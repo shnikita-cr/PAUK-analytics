@@ -227,6 +227,32 @@ def list_lengths(frame: pd.DataFrame, field: str) -> pd.DataFrame:
     return pd.DataFrame({"length": counts.index, "count": counts.to_numpy()})
 
 
+def group_characteristics(frame: pd.DataFrame, group_column: str, fields: list[str]) -> pd.DataFrame:
+    """Per group: its size, the mean and median of each numeric field, and the
+    share of true among the filled values of each flag.
+
+    `frame` holds one row per subject, already carrying the grouping column, so
+    the same table serves every cut: group the subjects, then read the fields
+    that describe them. Kinds the summariser cannot compress (text, dates,
+    lists) are left out of the result.
+    """
+    kinds = column_kinds(frame[fields]) if fields else {}
+    rows: list[dict[str, object]] = []
+    for group, part in frame.groupby(group_column, dropna=False, sort=False):
+        row: dict[str, object] = {group_column: group, "rows": len(part)}
+        for field in fields:
+            kind = kinds.get(field)
+            if kind == "numeric":
+                values = pd.to_numeric(part[field], errors="coerce")
+                row[f"{field}_mean"] = round(float(values.mean()), 1)
+                row[f"{field}_median"] = round(float(values.median()), 1)
+            elif kind == "bool":
+                filled = part[field].dropna()
+                row[f"{field}_share"] = round(float(filled.mean()), 3) if len(filled) else None
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def endpoint_pairs(frame: pd.DataFrame) -> pd.DataFrame:
     """Counts per (from label, to label) pair; empty unless both columns are present."""
     if not {"from_type", "to_type"} <= set(frame.columns):
