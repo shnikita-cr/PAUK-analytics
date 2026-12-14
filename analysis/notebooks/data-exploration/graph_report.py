@@ -1,0 +1,201 @@
+"""Run the read-only Cypher query set against a graph and summarise the tables.
+
+Graph-agnostic: no label, relationship type or path of a particular university
+is baked in. A graph is picked by name from `graphs.toml`; the queries come from
+the `.cypher` files in that profile's folder.
+
+Credentials come from the environment, so export the project `.env` before you
+run the notebook or a script:
+
+    set -a; . ./.env; set +a
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+from neo4j import Driver, GraphDatabase, ResultSummary
+
+HERE = Path(__file__).resolve().parent
+CONFIG = HERE / "graphs.toml"
+
+# A projection over a property the graph lacks makes the driver log one warning
+# per field, which floods the notebook. They are collected into `QueryResult`
+# instead, so only the names reach the reader.
+_MISSING_PROPERTY = re.compile(r"property `([^`]+)` does not exist")
+
+
+@dataclass(frozen=True)
+class Profile:
+    """Where one graph lives and where its queries are kept."""
+
+    name: str
+    uri: str
+    database: str
+    cypher_dir: Path
+    user: str
+    password: str
+
+
+@dataclass(frozen=True)
+class QueryResult:
+    """One statement's table and the properties it names but the graph lacks."""
+
+    statement: str
+    frame: pd.DataFrame
+    missing: tuple[str, ...]
+
+
+def load_profile(name: str, config: Path = CONFIG) -> Profile:
+    """Connection settings for the graph called `name`."""
+    with config.open("rb") as fh:
+        profiles = tomllib.load(fh)
+    if name not in profiles:
+        known = ", ".join(sorted(profiles)) or "none"
+        raise KeyError(f"profile {name!r} not found in {config} (known: {known})")
+    section = profiles[name]
+    password_env = section.get("password_env", "NEO4J_PASSWORD")
+    if password_env not in os.environ:
+        raise KeyError(f"{password_env} is unset; export the project .env first: set -a; . ./.env; set +a")
+    return Profile(
+        name=name,
+        uri=section["uri"],
+        database=section.get("database", "neo4j"),
+        cypher_dir=(config.parent / section.get("cypher_dir", ".")).resolve(),
+        user=os.environ.get("NEO4J_USER", "neo4j"),
+        password=os.environ[password_env],
+    )
+
+
+def connect(profile: Profile) -> Driver:
+    """A driver for `profile`; the caller closes it."""
+    logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
+    return GraphDatabase.driver(profile.uri, auth=(profile.user, profile.password))
+
+
+def read_statements(path: Path) -> list[str]:
+    """A `.cypher` file as separate runnable statements."""
+    return [stmt.strip() for stmt in path.read_text(encoding="utf-8").split(";") if stmt.strip()]
+
+
+def run(driver: Driver, profile: Profile, query: str, **params: object) -> QueryResult:
+    """One query against the profile's database, with its absent-field report."""
+    records, summary, _ = driver.execute_query(query, database_=profile.database, **params)
+    frame = pd.DataFrame([record.data() for record in records])
+    return QueryResult(statement=query, frame=frame, missing=_missing_properties(summary))
+
+
+def query_files(profile: Profile, group: str) -> list[Path]:
+    """The `.cypher` files of one subfolder (`overview`, `fields`, `relationships`)."""
+    folder = profile.cypher_dir / group
+    return sorted(folder.glob("*.cypher")) if folder.is_dir() else []
+
+
+def run_file(driver: Driver, profile: Profile, path: Path) -> list[QueryResult]:
+    """Every statement of a file, in order, with its result table."""
+    return [run(driver, profile, statement) for statement in read_statements(path)]
+
+
+def run_group(driver: Driver, profile: Profile, group: str) -> dict[str, list[QueryResult]]:
+    """A whole subfolder keyed by file name, so a section can loop over it."""
+    return {path.stem: run_file(driver, profile, path) for path in query_files(profile, group)}
+
+
+def _missing_properties(summary: ResultSummary) -> tuple[str, ...]:
+    """Names of properties a statement referenced but the graph does not have."""
+    names: list[str] = []
+    for status in summary.gql_status_objects:
+        found = _MISSING_PROPERTY.search(status.status_description or "")
+        if found:
+            names.append(found.group(1))
+    return tuple(dict.fromkeys(names))
+
+
+def is_filled(value: object) -> bool:
+    """True when a cell carries a real value: not null and not an empty container."""
+    if isinstance(value, (list, tuple, set, dict)):
+        return len(value) > 0
+    if value is None:
+        return False
+    if isinstance(value, float) and pd.isna(value):
+        return False
+    return not (isinstance(value, str) and not value.strip())
+
+
+def field_coverage(frame: pd.DataFrame) -> pd.DataFrame:
+    """Per column: filled count, total rows and filled share, best filled first."""
+    total = len(frame)
+    rows = []
+    for column in frame.columns:
+        filled = int(frame[column].map(is_filled).sum())
+        share = round(filled / total, 4) if total else 0.0
+        rows.append({"field": column, "filled": filled, "total": total, "share": share})
+    return pd.DataFrame(rows).sort_values("filled", ascending=False, ignore_index=True)
+
+
+def field_summary(presence: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
+    """Presence (a `keys(n)` query) and filled coverage (a projection) in one table.
+
+    The first two columns of `presence` are read as field name and count.
+    """
+    total = len(rows)
+    coverage = field_coverage(rows).set_index("field")
+    if presence.shape[1] >= 2:
+        present = presence.set_index(presence.columns[0])[presence.columns[1]].rename("present")
+        summary = coverage.join(present, how="outer")
+    else:
+        summary = coverage.assign(present=0)
+    summary["total"] = summary["total"].fillna(total).astype(int)
+    summary["filled"] = summary["filled"].fillna(0).astype(int)
+    summary["present"] = summary["present"].fillna(0).astype(int)
+    summary["share"] = (summary["filled"] / summary["total"]).round(4)
+    return (
+        summary.reset_index()
+        .rename(columns={"index": "field"})
+        .loc[:, ["field", "present", "filled", "total", "share"]]
+        .sort_values("filled", ascending=False, ignore_index=True)
+    )
+
+
+def frequent_values(frame: pd.DataFrame, max_distinct: int = 25, top: int = 5) -> pd.DataFrame:
+    """Top values of every low-cardinality column; empty when nothing qualifies.
+
+    Columns whose every value is unique are skipped: they carry an identifier,
+    not a distribution.
+    """
+    rows = []
+    for column in frame.columns:
+        values = [v for v in frame[column] if is_filled(v) and isinstance(v, (str, int, float, bool))]
+        distinct = pd.Series(values).nunique()
+        if not 0 < distinct <= max_distinct or distinct == len(values):
+            continue
+        for value, count in pd.Series(values).value_counts().head(top).items():
+            rows.append({"field": column, "value": value, "count": int(count), "distinct": distinct})
+    return pd.DataFrame(rows)
+
+
+def endpoint_pairs(frame: pd.DataFrame) -> pd.DataFrame:
+    """Counts per (from label, to label) pair; empty unless both columns are present."""
+    if not {"from_type", "to_type"} <= set(frame.columns):
+        return pd.DataFrame()
+    labelled = frame.assign(
+        from_type=frame["from_type"].map(_label),
+        to_type=frame["to_type"].map(_label),
+    )
+    return (
+        labelled.groupby(["from_type", "to_type"], dropna=False)
+        .size()
+        .reset_index(name="count")
+        .sort_values("count", ascending=False, ignore_index=True)
+    )
+
+
+def _label(value: object) -> str:
+    """Neo4j `labels()` arrives as a list; flatten it to a readable string."""
+    return ",".join(str(part) for part in value) if isinstance(value, (list, tuple)) else str(value)
