@@ -1,4 +1,8 @@
-"""Minimal GitHub API helper with a disk cache and rate-limit waits."""
+"""Minimal GitHub API helper with a disk cache and rate-limit waits.
+
+Shared by the scripts that query the API, so the token, the cache and the
+handling of rate limits live in one place.
+"""
 
 from __future__ import annotations
 

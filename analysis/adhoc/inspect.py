@@ -1,4 +1,8 @@
-"""Print the changed forks with their evidence, plus the unavailable ones."""
+"""Print the changed forks with their evidence, plus the unavailable ones.
+
+A readable sample for checking that a fork's category matches the commits and
+files behind it, without opening the JSON.
+"""
 
 from __future__ import annotations
 

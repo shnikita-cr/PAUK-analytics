@@ -1,4 +1,9 @@
-"""Fetch the GitHub account behind every fork owner once."""
+"""Fetch the GitHub account behind every fork owner once.
+
+Owner facts separate a researcher borrowing code from a bot or an
+organization, and the independence verdict and the dataset features rest on
+them.
+"""
 
 from __future__ import annotations
 

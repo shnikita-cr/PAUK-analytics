@@ -1,4 +1,9 @@
-"""Check the named FEDOT-derived repositories on GitHub: fork status and imports."""
+"""Check the named FEDOT-derived repositories on GitHub: fork status and imports.
+
+The graph does not always record whether a repository is a fork or imports
+FEDOT, so this live check fills that gap and writes the answer to
+`out/fedot_family_github.json`.
+"""
 
 from __future__ import annotations
 
@@ -7,10 +12,10 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
 import gh  # noqa: E402
 
-OUT = Path(__file__).resolve().parents[2] / "data" / "out"
+OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
 TARGETS = [
     "aimclub/FEDOT",

@@ -1,4 +1,8 @@
-"""Look for pull requests opened from each fork back into its upstream."""
+"""Look for pull requests opened from each fork back into its upstream.
+
+A merged pull request is the strongest evidence of reuse: the upstream authors
+accepted the fork's code themselves.
+"""
 
 from __future__ import annotations
 

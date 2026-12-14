@@ -1,4 +1,8 @@
-"""Cross-checks used in the report: FEDOT, concentration, pushed_at contrast."""
+"""Cross-checks used in the report: FEDOT, concentration, pushed_at contrast.
+
+`pushed_at > created_at` is the cheap reuse signal; the checks show how often
+it disagrees with real divergence, which is why the study does not rely on it.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +11,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-OUT = Path(__file__).resolve().parents[2] / "data" / "out"
+DATA = Path(__file__).resolve().parents[3] / "data"
+OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
 forks = json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8"))
 panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))

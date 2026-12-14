@@ -1,4 +1,8 @@
-"""Build the report tables and the summary numbers."""
+"""Build the report tables and the summary numbers.
+
+Turns the classified forks and the panel into the tables quoted in the report,
+so those numbers are rebuilt from the data instead of retyped.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +12,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-OUT = Path(__file__).resolve().parents[2] / "data" / "out"
+DATA = Path(__file__).resolve().parents[3] / "data"
+OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
 forks = json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8"))
 panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))

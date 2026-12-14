@@ -1,4 +1,9 @@
-"""Compare repository ownership definitions and their effect on the results."""
+"""Compare repository ownership definitions and their effect on the results.
+
+Each definition of ITMO ownership yields a different population; the script
+shows which repositories a variant adds or drops, so the choice in the report
+can be justified.
+"""
 
 from __future__ import annotations
 
@@ -6,8 +11,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-OUT = Path(__file__).resolve().parents[2] / "data" / "out"
+DATA = Path(__file__).resolve().parents[3] / "data"
+OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
 rows = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
 by_id = {row["id"]: row for row in rows}

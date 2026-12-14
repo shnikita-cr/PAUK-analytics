@@ -1,7 +1,9 @@
 """Check the IMPLEMENTS edges against the documents they are built from.
 
-The graph builds IMPLEMENTS from `Repository.publication_ids`; a pair is
-legitimate when the publication's link to the repository is relevant.
+The graph builds IMPLEMENTS from `Repository.publication_ids`, and a pair is
+legitimate when the publication's link to the repository is relevant. The
+corpus selection rests on these edges, so a wrong edge would put a wrong
+repository into every later number.
 """
 
 from __future__ import annotations
