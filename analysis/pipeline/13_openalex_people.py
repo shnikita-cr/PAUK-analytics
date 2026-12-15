@@ -58,6 +58,29 @@ def graph_person_ids() -> dict[str, list[str]]:
     return grouped
 
 
+def _auth_params() -> dict:
+    params = {}
+    if MAILTO:
+        params["mailto"] = MAILTO
+    if API_KEY:
+        params["api_key"] = API_KEY
+    return params
+
+
+def author_row(author: dict, grouped: dict[str, list[str]], oid: str) -> dict:
+    # A merged author answers a direct request under another id, so the metrics
+    # are stored under the id the graph carries, and the true target is noted.
+    return {
+        "openalex_id": oid,
+        "person_ids": sorted(grouped[oid]),
+        "display_name": author.get("display_name"),
+        "h_index": (author.get("summary_stats") or {}).get("h_index"),
+        "works_count": author.get("works_count"),
+        "cited_by_count": author.get("cited_by_count"),
+        "openalex_target": re.sub(r"^.*/", "", author.get("id") or ""),
+    }
+
+
 def authors_by_ids(ids: list[str]) -> list[dict]:
     """OpenAlex author records for one batch of ids, following cursor pagination."""
     authors: list[dict] = []
@@ -67,11 +90,8 @@ def authors_by_ids(ids: list[str]) -> list[dict]:
             "filter": "ids.openalex:" + "|".join(ids),
             "per-page": str(BATCH),
             "select": SELECT,
+            **_auth_params(),
         }
-        if MAILTO:
-            params["mailto"] = MAILTO
-        if API_KEY:
-            params["api_key"] = API_KEY
         page = cached_get(f"{API}/authors", params)
         authors.extend(page.get("results", []))
         cursor = page.get("meta", {}).get("next_cursor")
@@ -87,26 +107,32 @@ def main() -> None:
         for author in authors_by_ids(batch):
             oid = re.sub(r"^.*/", "", author.get("id") or "")
             if oid in grouped:
-                rows[oid] = {
-                    "openalex_id": oid,
-                    "person_ids": sorted(grouped[oid]),
-                    "display_name": author.get("display_name"),
-                    "h_index": (author.get("summary_stats") or {}).get("h_index"),
-                    "works_count": author.get("works_count"),
-                    "cited_by_count": author.get("cited_by_count"),
-                }
+                rows[oid] = author_row(author, grouped, oid)
         done = min(start + BATCH, len(ids))
         print(f"[{done}/{len(ids)}] fetched so far: {len(rows)}", flush=True)
 
+    # The batched ids.openalex filter silently drops some live author records,
+    # while a direct request returns them, so missed ids go one by one.
     missing = [oid for oid in ids if oid not in rows]
+    for i, oid in enumerate(missing, 1):
+        try:
+            author = cached_get(f"{API}/authors/{oid}", dict(_auth_params()))
+        except Exception:
+            continue
+        if oid in grouped:
+            rows[oid] = author_row(author, grouped, oid)
+        if i % 200 == 0 or i == len(missing):
+            print(f"[single {i}/{len(missing)}] recovered so far: {len(rows)}", flush=True)
+
+    still = [oid for oid in missing if oid not in rows]
     assert len(rows) <= len(ids)
     assert all(r["person_ids"] for r in rows.values())
     with OUT_FILE.open("w", encoding="utf-8") as handle:
         for row in rows.values():
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"ids not returned by OpenAlex (merged or deleted): {len(missing)}")
-    if missing:
-        print("first missing:", ", ".join(missing[:10]))
+    print(f"ids not returned by OpenAlex (merged or deleted): {len(still)}")
+    if still:
+        print("first missing:", ", ".join(still[:10]))
     print(f"written: {OUT_FILE}")
 
 
