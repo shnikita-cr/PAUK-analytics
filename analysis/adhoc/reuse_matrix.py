@@ -2,7 +2,7 @@
 
 One row per (repository, consumer publication) with a flag for the way that
 found it, plus a repository-level overlap matrix printed to the console.
-Reverse citations are treated as evidence of scientific uptake, never of code
+Reverse citations count as a confirmation of scientific application, never of code
 use: a paper citing the source publication may not have run the program.
 """
 
@@ -76,7 +76,7 @@ def main() -> None:
             for b in present:
                 overlap[a][b] += 1
 
-    print("consumer rows:", len(consumers), "| repositories with any signal:", len(repos))
+    print("consumer rows:", len(consumers), "| repositories with any confirmation:", len(repos))
     print("\nrepos per way:")
     for c in WAYS:
         print(f"  {c}: {sum(1 for r in repos.values() if r.get(c))}")
@@ -91,8 +91,8 @@ def main() -> None:
     science_only = sum(
         1 for r in repos.values() if (r.get("implements") or r.get("mentions") or r.get("cites")) and not r.get("changed_forks")
     )
-    print(f"\nchanged forks but no scientific evidence: {github_only} repositories")
-    print(f"scientific evidence but no changed forks: {science_only} repositories")
+    print(f"\nchanged forks but no scientific confirmation: {github_only} repositories")
+    print(f"scientific confirmation but no changed forks: {science_only} repositories")
 
 
 if __name__ == "__main__":
