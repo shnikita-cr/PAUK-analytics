@@ -154,6 +154,7 @@ FIELDNAMES = (
     "repo_id",
     "repo",
     "year",
+    "created_year_status",
     *PANEL_FEATURES,
     *REPO_FEATURES,
     *GRAPH_FEATURES,
@@ -231,6 +232,11 @@ def year_end(year: int) -> date:
 
 def fork_year(row: dict) -> int | None:
     value = row.get("fork_year")
+    return None if value is None else int(value)
+
+
+def observed_year(row: dict, name: str) -> int | None:
+    value = row.get(name)
     return None if value is None else int(value)
 
 
@@ -374,7 +380,7 @@ def build_fork_details(rows: list[dict]) -> dict:
 def fork_aggregates(forks: list[dict], owners: dict, details: dict, compares: dict) -> dict:
     result = defaultdict(lambda: defaultdict(list))
     for row in forks:
-        year = fork_year(row)
+        year = observed_year(row, "event_year")
         if year is None:
             continue
         key = (row["repo_id"], year)
@@ -474,31 +480,45 @@ def fork_aggregates(forks: list[dict], owners: dict, details: dict, compares: di
 def cumulative_fork_counts(forks: list[dict]) -> dict:
     result = defaultdict(lambda: defaultdict(int))
     for row in forks:
-        year = fork_year(row)
-        if year is None:
-            continue
-        values = result[(row["repo_id"], year)]
-        values["forks_to_year"] += 1
-        values["changed_forks_to_year"] += int(row.get("category") in CHANGED)
-        values["derivative_forks_to_year"] += int(row.get("category") == "derivative")
-        values["independent_derivative_forks_to_year"] += int(
-            row.get("category") == "derivative" and row.get("independence") in INDEPENDENT
-        )
+        created = fork_year(row)
+        changed = observed_year(row, "change_year")
+        pr_created = observed_year(row, "pr_created_year")
+        category = row.get("category")
+        is_derivative = row.get("is_derivative", category == "derivative")
+        is_modified = row.get("is_modified", category in CHANGED)
+        is_pr = row.get("has_pr", category == "contribution")
+        if created is not None:
+            result[(row["repo_id"], created)]["forks_to_year"] += 1
+        changed_years = {year for year, present in ((changed, is_modified or is_derivative), (pr_created, is_pr)) if year is not None and present}
+        for year in changed_years:
+            result[(row["repo_id"], year)]["changed_forks_to_year"] += 1
+        if changed is not None and is_derivative:
+            values = result[(row["repo_id"], changed)]
+            values["derivative_forks_to_year"] += 1
+            values["independent_derivative_forks_to_year"] += int(row.get("independence") in INDEPENDENT)
     return result
 
 
 def target_counts(forks: list[dict]) -> dict:
     result = defaultdict(lambda: defaultdict(int))
     for row in forks:
-        year = fork_year(row)
-        if year is None:
-            continue
-        values = result[(row["repo_id"], year)]
         category = row.get("category")
-        values["derivative"] += int(category == "derivative")
-        values["any_changed"] += int(category in CHANGED)
-        values["contribution"] += int(category == "contribution")
-        values["pr_merged"] += as_bool(row.get("pr_merged"))
+        is_derivative = row.get("is_derivative", category == "derivative")
+        is_modified = row.get("is_modified", category in CHANGED)
+        is_pr = row.get("has_pr", category == "contribution")
+        is_merged = row.get("is_pr_merged", as_bool(row.get("pr_merged")))
+        changed = observed_year(row, "change_year")
+        pr_created = observed_year(row, "pr_created_year")
+        pr_merged = observed_year(row, "pr_merged_year")
+        if changed is not None and is_derivative:
+            result[(row["repo_id"], changed)]["derivative"] += 1
+        changed_years = {year for year, present in ((changed, is_modified), (pr_created, is_pr)) if year is not None and present}
+        for year in changed_years:
+            result[(row["repo_id"], year)]["any_changed"] += 1
+        if pr_created is not None and is_pr:
+            result[(row["repo_id"], pr_created)]["contribution"] += 1
+        if pr_merged is not None and is_merged:
+            result[(row["repo_id"], pr_merged)]["pr_merged"] += 1
     return result
 
 
@@ -594,6 +614,7 @@ def build_rows(
             "repo_id": repo_id,
             "repo": item["repo"],
             "year": year,
+            "created_year_status": item.get("created_year_status") or "unknown",
         }
         row.update({name: as_int(item.get(name)) for name in PANEL_FEATURES})
         row.update(repo_features(meta.get(repo_id, {}), profiles, gh_profiles, upstreams))
@@ -648,7 +669,7 @@ def write_readme(rows: list[dict]) -> None:
         "",
         "## Источники",
         "",
-        "- `out/panel.json`: строка «репозиторий — год», исходные признаки года и исходный target `target_next_year`.",
+        "- `out/panel.json`: строка «репозиторий — год», признаки года, статус известности года создания и целевые метки по фактическим датам событий.",
         "- `out/forks_classified.json`: категории форков, даты, сравнение с исходной веткой, пул-реквесты.",
         "- `data/repo_ownership.json`: статические признаки репозиториев и результат отбора.",
         "- `data/publications.jsonl`, `data/implements.jsonl`: годы публикаций и связь публикаций с репозиториями.",
@@ -665,6 +686,7 @@ def write_readme(rows: list[dict]) -> None:
         "- `repo_id`: идентификатор репозитория из PAUK.",
         "- `repo`: `owner/name` из `panel.json`.",
         "- `year`: год строки панели.",
+        "- `created_year_status`: источник года создания репозитория (`github_api`, `pauk_dump`, `first_event`, `unknown`).",
         "",
         "## Признаки года",
         "",
@@ -713,12 +735,12 @@ def write_readme(rows: list[dict]) -> None:
         "",
         "## Цели",
         "",
-        "Все цели бинарные и считаются по форкам с `fork_year = year + 1`.",
+        "Все цели бинарные. Дата события берётся из наблюдённых дат: год первого собственного коммита для изменений кода, год открытия PR для участия, год слияния PR для принятого изменения.",
         "",
-        "- `target_derivative_next_year`: есть хотя бы один форк категории `derivative`. Это исходный `panel.target_next_year`, переименованный при сборке набора.",
-        "- `target_any_changed_next_year`: есть хотя бы один форк категории `derivative`, `modified` или `contribution`.",
-        "- `target_contribution_next_year`: есть хотя бы один форк категории `contribution`.",
-        "- `target_pr_merged_next_year`: есть хотя бы один форк с `pr_merged = true`.",
+        "- `target_derivative_next_year`: есть функциональная правка в `year + 1`. Совпадает с `panel.target_next_year`.",
+        "- `target_any_changed_next_year`: есть правка кода, PR или принятое изменение в `year + 1`.",
+        "- `target_contribution_next_year`: есть хотя бы один PR, открытый в `year + 1`.",
+        "- `target_pr_merged_next_year`: есть хотя бы одно слияние PR в `year + 1`.",
         "",
         "## Строки панели по годам",
         "",
