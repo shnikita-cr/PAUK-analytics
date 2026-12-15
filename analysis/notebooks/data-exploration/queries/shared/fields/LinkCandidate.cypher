@@ -1,12 +1,12 @@
-MATCH (n:LinkCandidate)
-UNWIND keys(n) AS key
+MATCH (lc:LinkCandidate)
+UNWIND keys(lc) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (n:LinkCandidate)
+MATCH (lc:LinkCandidate)
 RETURN
-  n.id AS id,
-  n.url AS url,
-  n.host AS host,
-  n.created_at AS created_at,
-  n.updated_at AS updated_at;
+  lc.id AS id,
+  lc.url AS url,
+  lc.host AS host,
+  lc.created_at AS created_at,
+  lc.updated_at AS updated_at;

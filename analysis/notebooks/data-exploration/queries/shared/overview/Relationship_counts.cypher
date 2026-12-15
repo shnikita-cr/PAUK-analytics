@@ -1,3 +1,3 @@
-MATCH ()-[r]->()
-RETURN type(r) AS type, count(*) AS count
+MATCH ()-[e]->()
+RETURN type(e) AS type, count(*) AS count
 ORDER BY count DESC

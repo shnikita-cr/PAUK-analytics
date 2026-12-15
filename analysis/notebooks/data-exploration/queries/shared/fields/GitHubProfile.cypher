@@ -1,17 +1,17 @@
-MATCH (n:GitHubProfile)
-UNWIND keys(n) AS key
+MATCH (gp:GitHubProfile)
+UNWIND keys(gp) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (n:GitHubProfile)
+MATCH (gp:GitHubProfile)
 RETURN
-  n.id AS id,
-  n.login AS login,
-  n.name AS name,
-  n.html_url AS html_url,
-  n.description AS description,
-  n.location AS location,
-  n.company AS company,
-  n.type AS type,
-  n.created_at AS created_at,
-  n.updated_at AS updated_at;
+  gp.id AS id,
+  gp.login AS login,
+  gp.name AS name,
+  gp.html_url AS html_url,
+  gp.description AS description,
+  gp.location AS location,
+  gp.company AS company,
+  gp.type AS type,
+  gp.created_at AS created_at,
+  gp.updated_at AS updated_at;

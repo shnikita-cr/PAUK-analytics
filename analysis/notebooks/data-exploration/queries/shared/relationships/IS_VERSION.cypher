@@ -1,21 +1,21 @@
-MATCH ()-[r:IS_VERSION]->()
-UNWIND keys(r) AS key
+MATCH ()-[e:IS_VERSION]->()
+UNWIND keys(e) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (a)-[r:IS_VERSION]->(b)
+MATCH (p:Publication)-[e:IS_VERSION]->(p2:Publication)
 RETURN
-  labels(a) AS from_type,
-  a.id AS from_id,
-  labels(b) AS to_type,
-  b.id AS to_id,
-  r.bucket AS bucket,
-  r.mergeable AS mergeable,
-  r.status AS status,
-  r.title_sim AS title_sim,
-  r.llm_verdict AS llm_verdict,
-  r.llm_reason AS llm_reason,
-  r.confirmation_source AS confirmation_source,
-  r.confirmation_policy AS confirmation_policy,
-  r.created_at AS created_at,
-  r.updated_at AS updated_at;
+  labels(p) AS from_type,
+  p.id AS from_id,
+  labels(p2) AS to_type,
+  p2.id AS to_id,
+  e.bucket AS bucket,
+  e.mergeable AS mergeable,
+  e.status AS status,
+  e.title_sim AS title_sim,
+  e.llm_verdict AS llm_verdict,
+  e.llm_reason AS llm_reason,
+  e.confirmation_source AS confirmation_source,
+  e.confirmation_policy AS confirmation_policy,
+  e.created_at AS created_at,
+  e.updated_at AS updated_at;

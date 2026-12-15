@@ -1,14 +1,14 @@
-MATCH ()-[r:IMPLEMENTS]->()
-UNWIND keys(r) AS key
+MATCH ()-[e:IMPLEMENTS]->()
+UNWIND keys(e) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (a)-[r:IMPLEMENTS]->(b)
+MATCH (r:Repository)-[e:IMPLEMENTS]->(p:Publication)
 RETURN
-  labels(a) AS from_type,
-  a.id AS from_id,
-  labels(b) AS to_type,
-  b.id AS to_id,
-  r.created_at AS created_at,
-  r.updated_at AS updated_at,
-  properties(r) AS extra_props;
+  labels(r) AS from_type,
+  e.id AS from_id,
+  labels(p) AS to_type,
+  p.id AS to_id,
+  e.created_at AS created_at,
+  e.updated_at AS updated_at,
+  properties(e) AS extra_props;

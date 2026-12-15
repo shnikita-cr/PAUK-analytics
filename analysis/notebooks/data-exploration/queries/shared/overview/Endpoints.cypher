@@ -1,7 +1,7 @@
-MATCH (a)-[r]->(b)
+MATCH (src)-[rel]->(dst)
 RETURN
-  head(labels(a)) AS from_type,
-  type(r) AS relationship,
-  head(labels(b)) AS to_type,
+  head(labels(src)) AS from_type,
+  type(rel) AS relationship,
+  head(labels(dst)) AS to_type,
   count(*) AS count
 ORDER BY from_type, relationship, count DESC
