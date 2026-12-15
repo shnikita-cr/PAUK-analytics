@@ -2,16 +2,16 @@
 
 Graph-agnostic: no label, relationship type or path of a particular university
 is baked in. A graph is picked by name from `graphs.toml`; the queries come from
-the `.cypher` files in that profile's folder.
+the `.cypher` files in that profile's folder. `dump_queries.py` saves the result
+of every statement to JSONL; the notebooks read those files and need no live
+graph connection.
 
-Credentials come from the environment, so export the project `.env` before you
-run the notebook or a script:
-
-    set -a; . ./.env; set +a
+Credentials come from the project `.env`, loaded by `python-dotenv`.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -20,10 +20,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
+from dotenv import load_dotenv
 from neo4j import Driver, GraphDatabase, ResultSummary
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
 CONFIG = HERE / "graphs.toml"
+QUERY_DATA = ROOT / "data" / "graph-queries"
+
+load_dotenv(ROOT / ".env")
 
 # A projection over a property the graph lacks makes the driver log one warning
 # per field, which floods the notebook. They are collected into `QueryResult`
@@ -109,6 +114,78 @@ def run_file(driver: Driver, profile: Profile, path: Path) -> list[QueryResult]:
 def run_group(driver: Driver, profile: Profile, group: str) -> dict[str, list[QueryResult]]:
     """A whole subfolder keyed by file name, so a section can loop over it."""
     return {path.stem: run_file(driver, profile, path) for path in query_files(profile, group)}
+
+
+def query_dir(profile: Profile) -> Path:
+    """Where one profile's query results are kept."""
+    return QUERY_DATA / profile.name
+
+
+def result_path(profile: Profile, path: Path, index: int) -> Path:
+    """The JSONL file of one statement in one `.cypher` file."""
+    relative = path.relative_to(profile.cypher_dir).with_suffix("")
+    return query_dir(profile) / relative.parent / f"{relative.name}__{index}.jsonl"
+
+
+def save_results(
+    profile: Profile,
+    results_by_path: dict[Path, list[QueryResult]],
+    captured_at: str,
+) -> None:
+    """Write every statement's rows to JSONL with one manifest for the dump."""
+    manifest = {
+        "profile": profile.name,
+        "uri": profile.uri,
+        "database": profile.database,
+        "captured_at": captured_at,
+        "queries": {},
+    }
+    for path, results in results_by_path.items():
+        statements = []
+        for index, result in enumerate(results):
+            target = result_path(profile, path, index)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("w", encoding="utf-8", newline="\n") as fh:
+                for row in result.frame.to_dict(orient="records"):
+                    fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+            statements.append({
+                "index": index,
+                "file": target.relative_to(query_dir(profile)).as_posix(),
+                "rows": len(result.frame),
+                "missing": list(result.missing),
+                "query": result.statement,
+            })
+        manifest["queries"][path.relative_to(profile.cypher_dir).as_posix()] = statements
+    manifest_path = query_dir(profile) / "manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def load_results(profile: Profile, path: Path) -> list[QueryResult]:
+    """One `.cypher` file's statements, restored from the JSONL dump."""
+    manifest_path = query_dir(profile) / "manifest.json"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"no query dump for {profile.name}; run dump_queries.py first")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    key = path.relative_to(profile.cypher_dir).as_posix()
+    if key not in manifest["queries"]:
+        raise KeyError(f"{key} is absent from the {profile.name} query dump")
+    results = []
+    for statement in manifest["queries"][key]:
+        target = query_dir(profile) / statement["file"]
+        with target.open(encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        results.append(QueryResult(
+            statement=statement["query"],
+            frame=pd.DataFrame(rows),
+            missing=tuple(statement["missing"]),
+        ))
+    return results
+
+
+def load_group(profile: Profile, group: str) -> dict[str, list[QueryResult]]:
+    """A subfolder read from JSONL, in the same shape as `run_group`."""
+    return {path.stem: load_results(profile, path) for path in query_files(profile, group)}
 
 
 def _missing_properties(summary: ResultSummary) -> tuple[str, ...]:
