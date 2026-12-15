@@ -31,6 +31,7 @@ FORK_COMPARE_PATH = DATA / "fork_compare.json"
 FORKS_BY_REPO_PATH = DATA / "forks_by_repo.json"
 GRAPH_PROFILES_PATH = DATA / "graph_profiles.jsonl"
 GITHUB_PROFILES_PATH = DATA / "github_profiles.jsonl"
+STAR_HISTORY_PATH = DATA / "star_history.json"
 CSV_PATH = OUT / "analytics_dataset.csv"
 PREDICTIVE_PATH = OUT / "analytics_dataset_predictive.csv"
 README_PATH = OUT / "analytics_dataset.md"
@@ -40,6 +41,10 @@ INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})
 AMBIGUOUS_REASON = "ambiguous_url_extraction"
 SNAPSHOT_DATE = date(2026, 11, 20)
 
+STAR_FEATURES = (
+    "stars_to_year",
+    "stars_new_in_year",
+)
 PANEL_FEATURES = (
     "created",
     "forks",
@@ -179,6 +184,7 @@ FIELDNAMES = (
     "created_year_status",
     "is_censored_year",
     *PANEL_FEATURES,
+    *STAR_FEATURES,
     *REPO_FEATURES,
     *GRAPH_FEATURES,
     *FORK_FEATURES,
@@ -256,6 +262,17 @@ def year_end(year: int) -> date:
 
 def is_censored(year: int) -> bool:
     return year_end(year) < date(year, 12, 31)
+
+
+def star_features(history: dict | None, year: int, censored: bool) -> dict:
+    """Cumulative and new stars from the weekly history, not from a current counter."""
+    if history is None or censored:
+        return dict.fromkeys(STAR_FEATURES)
+    by_year = {int(key): int(value) for key, value in history["stars_by_year"].items()}
+    return {
+        "stars_to_year": sum(value for event_year, value in by_year.items() if event_year <= year),
+        "stars_new_in_year": by_year.get(year, 0),
+    }
 
 
 def fork_year(row: dict) -> int | None:
@@ -605,6 +622,7 @@ def build_rows(
     forks_by_repo: list[dict],
     graph_profiles: list[dict],
     github_profiles: list[dict],
+    star_history: list[dict],
 ) -> list[dict]:
     pub_years, pub_code, pub_doi = build_publication_index(pubs)
     publications = build_repository_publications(implements, pub_years)
@@ -631,6 +649,7 @@ def build_rows(
     yearly = cumulative_fork_counts(forks)
     targets = target_counts(forks)
     meta = {row["id"]: row for row in ownership}
+    stars = {row["repo_id"]: row for row in star_history if row["status"] == 200}
     running = defaultdict(lambda: defaultdict(int))
     rows = []
 
@@ -647,6 +666,7 @@ def build_rows(
             "is_censored_year": int(censored),
         }
         row.update({name: as_int(item.get(name)) for name in PANEL_FEATURES})
+        row.update(star_features(stars.get(repo_id), year, censored))
         row.update(repo_features(meta.get(repo_id, {}), profiles, gh_profiles, upstreams))
         row.update(
             graph_features(
@@ -716,6 +736,7 @@ def write_readme(rows: list[dict]) -> None:
         "- `data/fork_compare.json`: сравнение форков с исходной веткой, коммиты и авторы коммитов.",
         "- `data/forks_by_repo.json`: метаданные исходных репозиториев, размер, звёзды, язык, даты создания и последнего push форков.",
         "- `data/graph_profiles.jsonl`, `data/github_profiles.jsonl`: факты заполнения профиля владельца репозитория.",
+        "- `data/star_history.json`: недельная история звёзд GitHub API; годы определены по началу недели, границы недели могут не совпадать с UTC.",
         "",
         "## Идентификаторы",
         "",
@@ -731,6 +752,7 @@ def write_readme(rows: list[dict]) -> None:
         "",
         "- `created`, `forks`, `changed_forks`, `derivative_forks`, `independent_derivative_forks`: из `panel.json`.",
         "- `forks_to_year`, `changed_forks_to_year`, `derivative_forks_to_year`, `independent_derivative_forks_to_year`: накопительные суммы по годам из `forks_classified.json`.",
+        "- `stars_new_in_year`: число новых звёзд за год из недельной истории; `stars_to_year`: накопленное число звёзд к концу года. В неполном году оба поля пустые.",
         "",
         "## Статические признаки репозитория",
         "",
@@ -813,6 +835,7 @@ def main() -> None:
         load_json(FORKS_BY_REPO_PATH),
         load_lines(GRAPH_PROFILES_PATH),
         load_lines(GITHUB_PROFILES_PATH),
+        load_json(STAR_HISTORY_PATH),
     )
     assert len(rows) == len(panel)
     assert len({(row["repo_id"], row["year"]) for row in rows}) == len(rows)
