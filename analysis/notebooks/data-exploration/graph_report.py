@@ -92,7 +92,11 @@ def run(driver: Driver, profile: Profile, query: str, **params: object) -> Query
 
 
 def query_files(profile: Profile, group: str) -> list[Path]:
-    """The `.cypher` files of one subfolder (`overview`, `fields`, `relationships`)."""
+    """The `.cypher` files of one folder under `cypher_dir`.
+
+    A group can be nested (`shared/fields`) so a notebook can name the folder it
+    reads without the caller having to build a path.
+    """
     folder = profile.cypher_dir / group
     return sorted(folder.glob("*.cypher")) if folder.is_dir() else []
 
