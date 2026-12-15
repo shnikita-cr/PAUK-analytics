@@ -1,10 +1,10 @@
 MATCH (r:Repository)
-OPTIONAL MATCH (r)<-[c:CONTRIBUTED_TO]-()
-WITH r, count(c) AS contributions
-OPTIONAL MATCH (r)-[i:IMPLEMENTS]->()
-WITH r, contributions, count(i) AS implementations
-OPTIONAL MATCH ()-[m:MENTIONS_LINK]->(r)
-WITH r, contributions, implementations, count(m) AS mentions
+OPTIONAL MATCH (r)<-[ct:CONTRIBUTED_TO]-()
+WITH r, count(ct) AS contributions
+OPTIONAL MATCH (r)-[im:IMPLEMENTS]->()
+WITH r, contributions, count(im) AS implementations
+OPTIONAL MATCH ()-[ml:MENTIONS_LINK]->(r)
+WITH r, contributions, implementations, count(ml) AS mentions
 RETURN
   count(r) AS repositories,
   count(CASE WHEN contributions > 0 THEN 1 END) AS with_contributions,
@@ -13,12 +13,12 @@ RETURN
   count(CASE WHEN contributions + implementations + mentions > 0 THEN 1 END) AS with_any;
 
 MATCH (r:Repository)
-OPTIONAL MATCH (r)<-[c:CONTRIBUTED_TO]-()
-WITH r, count(c) AS contributions
-OPTIONAL MATCH (r)-[i:IMPLEMENTS]->()
-WITH r, contributions, count(i) AS implementations
-OPTIONAL MATCH ()-[m:MENTIONS_LINK]->(r)
-WITH r, contributions, implementations, count(m) AS mentions
+OPTIONAL MATCH (r)<-[ct:CONTRIBUTED_TO]-()
+WITH r, count(ct) AS contributions
+OPTIONAL MATCH (r)-[im:IMPLEMENTS]->()
+WITH r, contributions, count(im) AS implementations
+OPTIONAL MATCH ()-[ml:MENTIONS_LINK]->(r)
+WITH r, contributions, implementations, count(ml) AS mentions
 RETURN
   r.name AS name,
   r.stars_num AS stars,

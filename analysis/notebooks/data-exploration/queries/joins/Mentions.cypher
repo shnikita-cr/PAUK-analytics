@@ -1,4 +1,4 @@
-MATCH (p:Publication)-[m:MENTIONS_LINK]->(r:Repository)
+MATCH (p:Publication)-[ml:MENTIONS_LINK]->(r:Repository)
 RETURN
   r.id AS repo_id,
   coalesce(r.name, r.url) AS repo,
@@ -6,7 +6,7 @@ RETURN
   p.id AS publication_id,
   p.type AS publication_type,
   p.year AS year,
-  m.is_relevant AS is_relevant,
-  m.classification_status AS classification_status,
-  m.llm_confidence AS llm_confidence
+  ml.is_relevant AS is_relevant,
+  ml.classification_status AS classification_status,
+  ml.llm_confidence AS llm_confidence
 ORDER BY stars DESC, year DESC, repo

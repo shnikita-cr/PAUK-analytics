@@ -1,15 +1,15 @@
-MATCH (n:Organization)
-UNWIND keys(n) AS key
+MATCH (org:Organization)
+UNWIND keys(org) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (n:Organization)
+MATCH (org:Organization)
 RETURN
-  n.id AS id,
-  n.name_en AS name_en,
-  n.name_ru AS name_ru,
-  n.ror_id AS ror_id,
-  n.country AS country,
-  n.type AS type,
-  n.created_at AS created_at,
-  n.updated_at AS updated_at;
+  org.id AS id,
+  org.name_en AS name_en,
+  org.name_ru AS name_ru,
+  org.ror_id AS ror_id,
+  org.country AS country,
+  org.type AS type,
+  org.created_at AS created_at,
+  org.updated_at AS updated_at;
