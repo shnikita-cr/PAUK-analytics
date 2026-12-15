@@ -38,7 +38,7 @@ def main() -> None:
         print("warning: no openalex_cited_by.jsonl yet, citation column will be empty")
 
     consumers: dict[tuple[str, str], dict[str, bool]] = defaultdict(
-        lambda: {"implements": False, "mentions": False, "cites": False, "cites_in_graph": False}
+        lambda: {"changed_forks": False, "implements": False, "mentions": False, "cites": False, "cites_in_graph": False}
     )
     for row in implements:
         if row["repo_id"] in population:
@@ -67,7 +67,7 @@ def main() -> None:
         writer = csv.writer(handle)
         writer.writerow(["repo_id", "consumer_id", *channels])
         for (repo_id, consumer), flags in sorted(consumers.items()):
-            writer.writerow([repo_id, consumer, *(int(flags[c]) for c in channels[:4]), int(flags["cites_in_graph"])])
+            writer.writerow([repo_id, consumer, *(int(flags[c]) for c in channels)])
 
     overlap = {a: {b: 0 for b in channels} for a in channels}
     for repo_channels in repos.values():
