@@ -17,13 +17,15 @@ import time
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
 API = "https://api.openalex.org"
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")
 MAILTO = os.environ.get("OPENALEX_MAILTO", "")
 # Without a key every request draws from a $0.10 budget shared by the whole
 # network IP, which the ~1000 pages of this crawl exhaust within minutes.
 API_KEY = os.environ.get("OPENALEX_API_KEY", "")
-ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 RAW = DATA / "raw" / "openalex"
 RAW.mkdir(parents=True, exist_ok=True)
