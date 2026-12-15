@@ -32,6 +32,7 @@ FORKS_BY_REPO_PATH = DATA / "forks_by_repo.json"
 GRAPH_PROFILES_PATH = DATA / "graph_profiles.jsonl"
 GITHUB_PROFILES_PATH = DATA / "github_profiles.jsonl"
 CSV_PATH = OUT / "analytics_dataset.csv"
+PREDICTIVE_PATH = OUT / "analytics_dataset_predictive.csv"
 README_PATH = OUT / "analytics_dataset.md"
 
 CHANGED = frozenset({"derivative", "modified", "contribution"})
@@ -150,11 +151,33 @@ TARGETS = (
     "target_contribution_next_year",
     "target_pr_merged_next_year",
 )
+LEAKY_FEATURES = (
+    "stars_num",
+    "forks_num",
+    "last_updated",
+    "contributors_count",
+    "cited_urls_count",
+    "implements_count",
+    "upstream_github_forks_count",
+    "upstream_github_pages",
+    "upstream_github_api_ok",
+    "upstream_pushed_lag_days",
+    "repo_access_lag_days",
+    "repo_last_update_lag_days",
+    "fork_owner_followers_mean",
+    "fork_owner_public_repos_mean",
+    "fork_owner_account_age_days_mean",
+    "fork_size_kb_mean",
+    "fork_stars_num_mean",
+    "fork_days_to_last_push_mean",
+    "fork_commit_recency_days_mean",
+)
 FIELDNAMES = (
     "repo_id",
     "repo",
     "year",
     "created_year_status",
+    "is_censored_year",
     *PANEL_FEATURES,
     *REPO_FEATURES,
     *GRAPH_FEATURES,
@@ -162,6 +185,7 @@ FIELDNAMES = (
     *FORK_CUMULATIVE_FEATURES,
     *TARGETS,
 )
+PREDICTIVE_FIELDS = tuple(name for name in FIELDNAMES if name not in LEAKY_FEATURES)
 MEAN_FORK_FEATURES = frozenset({
     "fork_pr_days_to_merge_mean",
     "fork_owner_followers_mean",
@@ -203,12 +227,12 @@ def as_text(value) -> str:
     return "" if value is None else str(value)
 
 
-def mean(values: list[float]) -> float:
-    return round(sum(values) / len(values), 3) if values else 0.0
+def mean(values: list[float]) -> float | None:
+    return round(sum(values) / len(values), 3) if values else None
 
 
-def ratio(part: int, whole: int) -> float:
-    return round(part / whole, 3) if whole else 0.0
+def ratio(part: int, whole: int) -> float | None:
+    return round(part / whole, 3) if whole else None
 
 
 def parse_day(value) -> date | None:
@@ -223,11 +247,15 @@ def parse_day(value) -> date | None:
 
 def age_days(born, at: date) -> int | None:
     day = parse_day(born)
-    return None if day is None else max(0, (at - day).days)
+    return None if day is None else (at - day).days
 
 
 def year_end(year: int) -> date:
     return min(date(year, 12, 31), SNAPSHOT_DATE)
+
+
+def is_censored(year: int) -> bool:
+    return year_end(year) < date(year, 12, 31)
 
 
 def fork_year(row: dict) -> int | None:
@@ -610,11 +638,13 @@ def build_rows(
         repo_id = item["repo_id"]
         year = as_int(item["year"])
         next_targets = targets[(repo_id, year + 1)]
+        censored = is_censored(year)
         row = {
             "repo_id": repo_id,
             "repo": item["repo"],
             "year": year,
             "created_year_status": item.get("created_year_status") or "unknown",
+            "is_censored_year": int(censored),
         }
         row.update({name: as_int(item.get(name)) for name in PANEL_FEATURES})
         row.update(repo_features(meta.get(repo_id, {}), profiles, gh_profiles, upstreams))
@@ -632,19 +662,24 @@ def build_rows(
                 github_ids,
             )
         )
-        row.update(aggregates.get((repo_id, year), {}))
+        fork_values = aggregates.get((repo_id, year), {})
+        row.update(fork_values)
         for name in FORK_FEATURES:
-            row.setdefault(name, 0)
+            row.setdefault(name, None if not fork_values else 0)
         for name, count in yearly[(repo_id, year)].items():
             running[repo_id][name] += count
         row.update({name: running[repo_id][name] for name in FORK_CUMULATIVE_FEATURES})
         row.update({
-            "target_derivative_next_year": int(next_targets["derivative"] > 0),
-            "target_any_changed_next_year": int(next_targets["any_changed"] > 0),
-            "target_contribution_next_year": int(next_targets["contribution"] > 0),
-            "target_pr_merged_next_year": int(next_targets["pr_merged"] > 0),
+            name: None if censored else int(next_targets[key] > 0)
+            for name, key in (
+                ("target_derivative_next_year", "derivative"),
+                ("target_any_changed_next_year", "any_changed"),
+                ("target_contribution_next_year", "contribution"),
+                ("target_pr_merged_next_year", "pr_merged"),
+            )
         })
-        assert row["target_derivative_next_year"] == as_int(item.get("target_next_year"))
+        if not censored:
+            assert row["target_derivative_next_year"] == as_int(item.get("target_next_year"))
         assert row["relevant_mention_count_to_year"] <= row["mention_count_to_year"]
         assert row["publication_count_to_year"] <= as_int(meta.get(repo_id, {}).get("implements_count")) or not meta.get(repo_id)
         rows.append(row)
@@ -652,19 +687,20 @@ def build_rows(
     return rows
 
 
-def write_csv(rows: list[dict]) -> None:
-    with CSV_PATH.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=FIELDNAMES)
+def write_csv(rows: list[dict], path: Path, fieldnames: tuple[str, ...]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
 
 def write_readme(rows: list[dict]) -> None:
-    positives = {name: sum(row[name] for row in rows) for name in TARGETS}
+    positives = {name: sum(1 for row in rows if row[name] == 1) for name in TARGETS}
     lines = [
         "# Набор данных для предиктивной аналитики",
         "",
         f"Файл: `analytics_dataset.csv`, строк: {len(rows)}, столбцов: {len(FIELDNAMES)}.",
+        f"Витрина для прогноза: `analytics_dataset_predictive.csv`, столбцов: {len(PREDICTIVE_FIELDS)}. Из неё исключены признаки текущего снимка без исторической даты.",
         "Сборка: `analysis/pipeline/09_dataset.py`.",
         "",
         "## Источники",
@@ -687,6 +723,9 @@ def write_readme(rows: list[dict]) -> None:
         "- `repo`: `owner/name` из `panel.json`.",
         "- `year`: год строки панели.",
         "- `created_year_status`: источник года создания репозитория (`github_api`, `pauk_dump`, `first_event`, `unknown`).",
+        "- `is_censored_year`: 1, если снимок не покрывает весь календарный год; цели в таких строках пустые.",
+        "",
+        "Пропуски записаны пустыми ячейками: среднее и доли без наблюдений не равны нулю. Отрицательная давность означает дату из будущего относительно конца года строки.",
         "",
         "## Признаки года",
         "",
@@ -778,9 +817,11 @@ def main() -> None:
     assert len(rows) == len(panel)
     assert len({(row["repo_id"], row["year"]) for row in rows}) == len(rows)
     assert all(name in rows[0] for name in FIELDNAMES)
-    write_csv(rows)
+    write_csv(rows, CSV_PATH, FIELDNAMES)
+    write_csv(rows, PREDICTIVE_PATH, PREDICTIVE_FIELDS)
     write_readme(rows)
     print(f"{CSV_PATH}: {len(rows)} rows, {len(FIELDNAMES)} columns")
+    print(f"{PREDICTIVE_PATH}: {len(rows)} rows, {len(PREDICTIVE_FIELDS)} columns")
     print(f"{README_PATH}: provenance")
 
 
