@@ -21,6 +21,9 @@ Several studies may live here, each with its own scripts and data.
   bypasses the scripts.
 - Automate graph processing, dumps and report building so a repeat run needs no
   manual steps.
+- Do not reinvent the wheel: use existing libraries, helpers and platform
+  features instead of writing their equivalents by hand. Add a dependency when
+  the project needs one, rather than copying its behaviour into local code.
 - Work through problems and hypotheses in the priority order the user sets. A
   conclusion about an error or a data anomaly names the exact source and the
   concrete fix.
