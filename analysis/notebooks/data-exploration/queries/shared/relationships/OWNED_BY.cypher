@@ -1,14 +1,14 @@
-MATCH ()-[e:OWNED_BY]->()
-UNWIND keys(e) AS key
+MATCH ()-[ob:OWNED_BY]->()
+UNWIND keys(ob) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (r:Repository)-[e:OWNED_BY]->(gp:GitHubProfile)
+MATCH (r:Repository)-[ob:OWNED_BY]->(gp:GitHubProfile)
 RETURN
   labels(r) AS from_type,
-  e.id AS from_id,
+  ob.id AS from_id,
   labels(gp) AS to_type,
   gp.id AS to_id,
-  e.created_at AS created_at,
-  e.updated_at AS updated_at,
-  properties(e) AS extra_props;
+  ob.created_at AS created_at,
+  ob.updated_at AS updated_at,
+  properties(ob) AS extra_props;

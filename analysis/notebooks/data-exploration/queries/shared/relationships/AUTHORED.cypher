@@ -1,20 +1,20 @@
-MATCH ()-[e:AUTHORED]->()
-UNWIND keys(e) AS key
+MATCH ()-[au:AUTHORED]->()
+UNWIND keys(au) AS key
 RETURN key, count(*) AS count
 ORDER BY count DESC;
 
-MATCH (pe:Person)-[e:AUTHORED]->(p:Publication)
+MATCH (pe:Person)-[au:AUTHORED]->(p:Publication)
 RETURN
   labels(pe) AS from_type,
   pe.id AS from_id,
   labels(p) AS to_type,
   p.id AS to_id,
-  e.position AS position,
-  e.affiliation AS affiliation,
-  e.affiliation_source AS affiliation_source,
-  e.is_corresponding AS is_corresponding,
-  e.institution_rors AS institution_rors,
-  e.institution_source_person_id AS institution_source_person_id,
-  e.institution_source_id AS institution_source_id,
-  e.created_at AS created_at,
-  e.updated_at AS updated_at;
+  au.position AS position,
+  au.affiliation AS affiliation,
+  au.affiliation_source AS affiliation_source,
+  au.is_corresponding AS is_corresponding,
+  au.institution_rors AS institution_rors,
+  au.institution_source_person_id AS institution_source_person_id,
+  au.institution_source_id AS institution_source_id,
+  au.created_at AS created_at,
+  au.updated_at AS updated_at;
