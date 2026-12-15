@@ -1,7 +1,7 @@
-"""Cross-channel reuse table for RQ2: forks, implements, mentions, citations.
+"""Cross-way reuse table for RQ2: forks, implements, mentions, citations.
 
-One row per (repository, consumer publication) with a flag for the channel
-that found it, plus a repository-level overlap matrix printed to the console.
+One row per (repository, consumer publication) with a flag for the way that
+found it, plus a repository-level overlap matrix printed to the console.
 Reverse citations are treated as evidence of scientific uptake, never of code
 use: a paper citing the source publication may not have run the program.
 """
@@ -55,42 +55,44 @@ def main() -> None:
 
     repos: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for (repo_id, pub_id), flags in consumers.items():
-        for channel, hit in flags.items():
+        for way, hit in flags.items():
             if hit:
-                repos[repo_id][channel].add(pub_id)
+                repos[repo_id][way].add(pub_id)
     for row in forks:
         if row["repo_id"] in population and row.get("is_modified"):
             repos[row["repo_id"]]["changed_forks"].add(row["fork_owner"])
 
-    channels = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
+    WAYS = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
     with (OUT / "reuse_consumers.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["repo_id", "consumer_id", *channels])
+        writer.writerow(["repo_id", "consumer_id", *WAYS])
         for (repo_id, consumer), flags in sorted(consumers.items()):
-            writer.writerow([repo_id, consumer, *(int(flags[c]) for c in channels)])
+            writer.writerow([repo_id, consumer, *(int(flags[c]) for c in WAYS)])
 
-    overlap = {a: {b: 0 for b in channels} for a in channels}
-    for repo_channels in repos.values():
-        present = [c for c in channels if repo_channels.get(c)]
+    overlap = {a: {b: 0 for b in WAYS} for a in WAYS}
+    for repo_flags in repos.values():
+        present = [c for c in WAYS if repo_flags.get(c)]
         for a in present:
             for b in present:
                 overlap[a][b] += 1
 
-    print("consumer rows:", len(consumers), "| repositories with any channel:", len(repos))
-    print("\nrepos per channel:")
-    for c in channels:
+    print("consumer rows:", len(consumers), "| repositories with any signal:", len(repos))
+    print("\nrepos per way:")
+    for c in WAYS:
         print(f"  {c}: {sum(1 for r in repos.values() if r.get(c))}")
-    print("\nchannel overlap matrix (rows of repositories):")
-    print("  " + " | ".join(f"{c[:12]:>12}" for c in channels))
-    for a in channels:
-        print(f"{a[:14]:>14} " + " | ".join(f"{overlap[a][b]:>12}" for b in channels))
+    print("\noverlap matrix (rows of repositories):")
+    print("  " + " | ".join(f"{c[:12]:>12}" for c in WAYS))
+    for a in WAYS:
+        print(f"{a[:14]:>14} " + " | ".join(f"{overlap[a][b]:>12}" for b in WAYS))
 
     github_only = sum(
         1 for r in repos.values() if r.get("changed_forks") and not (r.get("implements") or r.get("mentions") or r.get("cites"))
     )
-    science_only = sum(1 for r in repos.values() if (r.get("implements") or r.get("mentions")) and not r.get("changed_forks"))
-    print(f"\nchanged forks but no scientific channel: {github_only} repositories")
-    print(f"scientific channel but no changed forks: {science_only} repositories")
+    science_only = sum(
+        1 for r in repos.values() if (r.get("implements") or r.get("mentions") or r.get("cites")) and not r.get("changed_forks")
+    )
+    print(f"\nchanged forks but no scientific evidence: {github_only} repositories")
+    print(f"scientific evidence but no changed forks: {science_only} repositories")
 
 
 if __name__ == "__main__":
