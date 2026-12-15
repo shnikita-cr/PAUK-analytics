@@ -208,12 +208,13 @@ def audit_missing(rows: list[dict]) -> dict:
 
 
 def audit_pr_coverage(compares: list[dict], pulls: list[dict]) -> dict:
-    skipped = [row for row in compares if not row.get("ahead_by")]
+    zero_ahead = [row for row in compares if not row.get("ahead_by")]
+    truncated = {row["upstream"] for row in pulls if row.get("pages", 0) >= 30}
     return {
         "compared_forks": len(compares),
         "forks_with_pr_lookup": len(pulls),
-        "skipped_by_ahead_by_filter": len(skipped),
-        "single_page_lookups": sum(1 for row in pulls if len(row.get("pulls") or []) >= 100),
+        "compared_forks_zero_ahead": len(zero_ahead),
+        "upstreams_at_page_limit": sorted(truncated),
         "looked_up_without_pulls": sum(1 for row in pulls if not row.get("pulls")),
     }
 
