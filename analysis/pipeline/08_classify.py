@@ -278,7 +278,7 @@ def main() -> None:
             "org_catalog" not in (ownership_by_id.get(repo_id) or {}).get("itmo_sources", [])
             and repo["owner"] not in upstream_authors.get(repo_id, set())
         ):
-            reason = "no ITMO owner evidence"
+            reason = "no ITMO owner marker"
         else:
             reason = "not in the ITMO ownership list"
         funnel.append({"repo_id": repo_id, "included": reason == "included", "reason": reason})

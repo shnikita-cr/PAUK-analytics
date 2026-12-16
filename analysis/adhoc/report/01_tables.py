@@ -85,8 +85,8 @@ rows = [
     ("из них modified", summary["forks_modified"]),
     ("из них derivative", summary["forks_derivative"]),
     ("Форков с недоступным сравнением", summary["forks_unknown"]),
-    ("Репозиториев с подтверждённым производным развитием", summary["repos_with_derivative"]),
-    ("Наблюдений «репозиторий — год»", summary["panel_rows"]),
+    ("Репозиториев с проверенным производным развитием", summary["repos_with_derivative"]),
+    ("Наблюдений «репозиторий и год»", summary["panel_rows"]),
     ("Положительных наблюдений", summary["panel_positive_rows"]),
 ]
 for name, value in rows:
@@ -102,7 +102,7 @@ lines.append("\n## Производные проекты\n")
 lines.append("| Форк | Исходный | Владелец | Принадлежность | Коммитов | Функциональных строк | PR |")
 lines.append("|---|---|---|---|---:|---:|---|")
 for fork in sorted(derivative, key=lambda f: (f["upstream"], f["fork_owner"])):
-    prs = ", ".join(f"#{p['number']}" for p in fork["prs"]) or "—"
+    prs = ", ".join(f"#{p['number']}" for p in fork["prs"]) or "нет"
     lines.append(
         f"| {fork['fork_url']} | {fork['upstream']} | {fork['fork_owner']} | "
         f"{fork['independence']} | {fork['own_commits']} | {fork['functional_additions']} | {prs} |"
@@ -121,14 +121,14 @@ for year in years:
         f"{deriv_by_year.get(year, 0)} | {indep_by_year.get(year, 0)} |"
     )
 
-lines.append("\n## Панель «репозиторий — год»\n")
+lines.append("\n## Панель «репозиторий и год»\n")
 positives = [p for p in panel if p["target_next_year"]]
 lines.append("| Репозиторий | Год | Форков | Положительный год |")
 lines.append("|---|---:|---:|---:|")
 for row in sorted(positives, key=lambda p: (p["repo"], p["year"])):
     lines.append(f"| {row['repo']} | {row['year']} | {row['forks']} | да |")
 
-# Fork-level CSV with the evidence.
+# Fork-level CSV with the source records.
 with (OUT / "forks.csv").open("w", encoding="utf-8", newline="") as fh:
     writer = csv.writer(fh)
     writer.writerow([
