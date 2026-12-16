@@ -58,7 +58,7 @@ for pair in graph_pairs:
         verdicts["null"] += 1
     else:
         verdicts["false"] += 1
-print("IMPLEMENTS evidence:", dict(verdicts))
+print("IMPLEMENTS verdicts:", dict(verdicts))
 
 mention_pairs = {
     (row["target_id"], row["publication_id"])

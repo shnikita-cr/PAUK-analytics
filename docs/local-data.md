@@ -17,9 +17,9 @@ Server coordinates live in `.env` (untracked). Export it before the commands:
 set -a; . ./.env; set +a
 ```
 
-- `PAUK_DUMP_SSH` — ssh target of the staging server.
-- `PAUK_DUMP_DIR` — directory that holds the dump folders.
-- `NEO4J_PASSWORD` — local Neo4j password. `MONGO_DB` — local database name.
+- `PAUK_DUMP_SSH`: ssh target of the staging server.
+- `PAUK_DUMP_DIR`: directory that holds the dump folders.
+- `NEO4J_PASSWORD`: local Neo4j password. `MONGO_DB`: local database name.
 
 In Git Bash prefix the `docker` commands with `MSYS_NO_PATHCONV=1`, otherwise a
 volume path gets rewritten.

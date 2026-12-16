@@ -120,7 +120,7 @@ def main() -> None:
         lo.append(q(contacts, 0.25))
         hi.append(q(contacts, 0.75))
     ax.plot(xs, med, color="#c53929", lw=2, label="медиана")
-    ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25–75%")
+    ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25-75%")
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlabel("Число публикаций (на человека)")
@@ -140,7 +140,7 @@ def main() -> None:
     lo = [q(by_span[x], 0.25) for x in xs]
     hi = [q(by_span[x], 0.75) for x in xs]
     ax.plot(xs, med, color="#c53929", lw=2, label="медиана")
-    ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25–75%")
+    ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25-75%")
     ax.set_yscale("log")
     ax.set_xlabel("Период публикаций, лет (макс. год − мин. год)")
     ax.set_ylabel("Число уникальных соавторов")
@@ -215,7 +215,7 @@ def main() -> None:
     # 5. Медианы связей по числу публикаций, ИТМО против внешних.
     bins = [(1, 1), (2, 2), (3, 3), (4, 4), (5, 5),
             (6, 10), (11, 20), (21, 50), (51, 10**9)]
-    labels = ["1", "2", "3", "4", "5", "6–10", "11–20", "21–50", ">50"]
+    labels = ["1", "2", "3", "4", "5", "6-10", "11-20", "21-50", ">50"]
     groups = {"ИТМО": (True, "#c53929"), "внешние": (False, "#1a73e8")}
     x = range(len(labels))
     width = 0.38

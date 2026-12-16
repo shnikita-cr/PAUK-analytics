@@ -49,7 +49,7 @@ for name, ids in groups.items():
     pubs = median([len(implements.get(i, ())) for i in ids]) if ids else 0
     languages = {}
     for repo_id in ids:
-        lang = (mongo.get(repo_id) or {}).get("language") or "—"
+        lang = (mongo.get(repo_id) or {}).get("language") or "нет"
         languages[lang] = languages.get(lang, 0) + 1
     top_lang = sorted(languages.items(), key=lambda kv: -kv[1])[:3]
     lines.append(f"{name}: репозиториев {len(ids)}, медиана stars {stars[0]}, медиана forks_num {forksn[0]}, "

@@ -28,6 +28,23 @@ Several studies may live here, each with its own scripts and data.
   conclusion about an error or a data anomaly names the exact source and the
   concrete fix.
 
+## Wording
+
+- The words «канал», «свидетельство», the participles «изменённые» and
+  «подтверждённые» in any form, their English equivalents "channel" and
+  "evidence", and the long dashes «—» and «–» do not appear in anything we
+  write: chat answers, docstrings, comments, notebook text, report lines, issue
+  drafts. Say «способ», «проверка», «проверенные», «исходные записи»; replace a
+  long dash with a colon, a comma, a semicolon or a plain hyphen.
+- Names taken from the source data stay as they are: `membership_evidence` is a
+  graph field name, dumps and queries that print it keep the spelling.
+- Before calling work done, check the changed files:
+  `grep -niE "канал|channel|свидетельств|evidence|—|–|изменённ|подтверждённ"`
+  must find nothing, this file excepted.
+- Numeric comparisons go in tables, never in prose. Fill-rate tables use the
+  columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is
+  counted once.
+
 ## Layout
 
 - `analysis/pipeline/`: the reproducible build of the dataset; `analysis/adhoc/`:

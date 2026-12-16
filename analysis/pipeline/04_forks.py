@@ -1,6 +1,6 @@
 """Collect the full fork list of every ITMO scientific repository.
 
-Forks are the main reuse channel the study measures, so this list decides
+Forks are the main reuse way the study measures, so this list decides
 where the later steps look for divergence.
 """
 

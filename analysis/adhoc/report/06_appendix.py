@@ -2,7 +2,7 @@
 
 Reads the extracted JSONL, `data/repo_ownership.json` and `out/population.json`
 and writes `out/appendix.md`: the corpus selection over `IMPLEMENTS` and the
-mention channel over `MENTIONS_LINK`. Deterministic, so every repository kept
+mention search over `MENTIONS_LINK`. Deterministic, so every repository kept
 or dropped in the report can be traced back to a name.
 """
 
@@ -49,8 +49,8 @@ def main() -> None:
 
     lines = [
         "# Приложение: списки этапов воронки\n",
-        "Снимок 2026-11-20. Источник — `data/*.jsonl` (выгрузка `01_extract.py`), "
-        "`data/repo_ownership.json`, `out/population.json`; сборка — `report/06_appendix.py`.\n",
+        "Снимок 2026-11-20. Источник: `data/*.jsonl` (выгрузка `01_extract.py`), "
+        "`data/repo_ownership.json`, `out/population.json`; сборка: `report/06_appendix.py`.\n",
         "## Отбор корпуса (`IMPLEMENTS`)\n",
         "Репозитории, реализующие публикации ИТМО (`IMPLEMENTS`), и их отсев.\n",
         "| Этап | Репозиториев |",
@@ -64,7 +64,7 @@ def main() -> None:
     ]
     for repo_id in sorted(population, key=lambda i: label_of(by_id[i])):
         row = by_id.get(repo_id) or {}
-        lines.append(f"- {label_of(row)} — `IMPLEMENTS` {row.get('implements_count', '')}")
+        lines.append(f"- {label_of(row)}: `IMPLEMENTS` {row.get('implements_count', '')}")
     lines += ["", f"### Исключены как репозитории-форки, {len(fork_excluded)}\n"]
     lines += [f"- {label_of(by_id[i])}" for i in fork_excluded]
     lines += ["", f"### Исключены по владельцу, {len(owner_excluded)}\n"]
@@ -86,7 +86,7 @@ def main() -> None:
         lines = [f"### {title} ({len(rows)})\n"]
         for key in sorted(groups, key=lambda k: (-len(groups[k]), k)):
             publications = {row["publication_id"] for row in groups[key]}
-            lines.append(f"- {key} — связей {len(groups[key])}, публикаций {len(publications)}")
+            lines.append(f"- {key}: связей {len(groups[key])}, публикаций {len(publications)}")
         lines.append("")
         return lines
 
