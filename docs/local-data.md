@@ -44,20 +44,45 @@ Every folder holds `mongo.archive.gz`, `neo4j.dump`, `system.dump` and
 
 ## 2. Download into tmp/dumps
 
+The loop works the same in Windows Git Bash and on POSIX, with no tools beyond
+`ssh` and `stat`. It prints downloaded bytes and approximate speed every few
+seconds. After a network drop rerun it: each file continues from its last
+downloaded byte.
+
 ```bash
 D=tmp/dumps/$ID
 mkdir -p "$D"
+for f in mongo.archive.gz neo4j.dump system.dump manifest.json; do
+  size=$(ssh "$PAUK_DUMP_SSH" "sudo -n stat -c %s $PAUK_DUMP_DIR/$ID/$f")
+  have=$(stat -c %s "$D/$f" 2>/dev/null || echo 0)
+  if [ "$have" -lt "$size" ]; then
+    ssh "$PAUK_DUMP_SSH" "sudo -n tail -c +$((have + 1)) $PAUK_DUMP_DIR/$ID/$f" >> "$D/$f" &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 5
+      now=$(stat -c %s "$D/$f" 2>/dev/null || echo "$have")
+      echo "  $f: $now of $size bytes, $(( (now - have) / 5 )) B/s"
+      have=$now
+    done
+    wait "$pid" || break
+  fi
+done
+```
+
+Dump files are written once and never edited, so appending is safe. If a resumed
+file fails its sha256 from `manifest.json`, delete it and rerun the loop. Neither
+`pv` nor `rsync` ships in the scoop main bucket, so on Windows the loop above is
+the dependency-free option.
+
+On a machine that has `rsync` (POSIX or WSL) the same transfer is one command
+with progress built in; it needs `rsync` and passwordless `sudo rsync` on the
+server:
+
+```bash
 rsync -ah --partial --append-dest --info=progress2 \
   --rsync-path="sudo -n rsync" \
   "$PAUK_DUMP_SSH:$PAUK_DUMP_DIR/$ID/" "$D/"
 ```
-
-`--info=progress2` prints overall percent, speed and time left. If the network
-drops, rerun the same command: `--partial` keeps the half-finished file and
-`--append-dest` continues it from the stopped byte. Dump files are written once
-and never edited, so appending is safe. The server needs `rsync` and
-passwordless `sudo rsync`; if it lacks them, fall back to the `sudo -n cat`
-loop per file and start that file over after a drop.
 
 ## 3. Load Mongo
 
