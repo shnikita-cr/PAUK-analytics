@@ -3,7 +3,7 @@
 The REST endpoint `/dependency-graph/dependents` is gone: on 2026-12-17 it
 answers 404 for `requests/requests` too, so the dependents part writes nothing
 anymore and the family check below stays the useful part. Imports of FEDOT are
-covered corpus-wide by `analysis/adhoc/imports_deps/02_code_consumers.py`.
+covered for the whole selection by `analysis/adhoc/imports_deps/02_downstream.py`.
 """
 
 from __future__ import annotations

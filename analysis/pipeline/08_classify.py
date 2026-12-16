@@ -256,11 +256,11 @@ def main() -> None:
             "is_bot": is_bot,
         })
 
-    (OUT / "population.json").write_text(
+    (OUT / "selection.json").write_text(
         json.dumps({"repo_ids": sorted(itmo_repos)}, ensure_ascii=False), encoding="utf-8"
     )
     (OUT / "forks_classified.json").write_text(json.dumps(forks, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"population repositories: {len(itmo_repos)}")
+    print(f"selection repositories: {len(itmo_repos)}")
     print(f"forks: {len(forks)}")
     print("categories:", dict(Counter(f["category"] for f in forks)))
     print("independence:", dict(Counter(f["independence"] for f in forks)))

@@ -1,6 +1,6 @@
 """Prepare the datasets to report to PAUK, as one markdown file.
 
-Reads the extracted JSONL plus `out/population.json`, so the result is
+Reads the extracted JSONL plus `out/selection.json`, so the result is
 reproducible from a snapshot, and writes `out/issue_pauk.md`. The graph defects
 found in the study belong to PAUK; the issue is opened by the researcher after
 checking the file against a live snapshot.
@@ -28,7 +28,7 @@ def cell(value) -> str:
 def main() -> None:
     mentions = load("mentions")
     publications = {row["id"]: row for row in load("publications")}
-    population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
 
     def pub(publication_id: str) -> str:
         row = publications.get(publication_id) or {}
@@ -40,7 +40,7 @@ def main() -> None:
     undecided = [row for row in mentions if row["is_relevant"] is None]
     false_itmo = [
         row for row in mentions
-        if row["is_relevant"] is False and row["target_id"] in population
+        if row["is_relevant"] is False and row["target_id"] in selection
     ]
 
     lines = [
@@ -60,8 +60,8 @@ def main() -> None:
     nulls_other = [row for row in undecided if row.get("llm_confidence") is not None]
     lines += [
         f"\n## 2. Связи `is_relevant = null`: {len(undecided)}\n",
-        f"`ambiguous_url_extraction` без вердикта: {len(nulls_ambiguous)}; "
-        f"с уверенностью, но без вердикта: {len(nulls_other)}.\n",
+        f"`ambiguous_url_extraction` без решения: {len(nulls_ambiguous)}; "
+        f"с уверенностью, но без решения: {len(nulls_other)}.\n",
         "| Публикация | Цель | `llm_reason` | `llm_confidence` |",
         "|---|---|---|---|",
     ]
@@ -91,7 +91,7 @@ def main() -> None:
     print(f"issue data -> {path}")
     print(f"  candidates: {len(candidates)}")
     print(f"  null: {len(undecided)} ({len(nulls_ambiguous)} ambiguous, {len(nulls_other)} other)")
-    print(f"  false in ITMO population: {len(false_itmo)}")
+    print(f"  false in ITMO selection: {len(false_itmo)}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Final numbers: threshold sensitivity, PR outcomes, lags, coverage.
 
-The values quoted in the report's conclusions, recomputed from the population
+The values quoted in the report's conclusions, recomputed from the selection
 and the classified forks so they cannot drift from the data.
 """
 
@@ -14,10 +14,10 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parents[3] / "data"
 OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
-population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
-forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in population]
+selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
+forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in selection]
 panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))
-repos = {row["repo_id"]: row for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8")) if row["repo_id"] in population}
+repos = {row["repo_id"]: row for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8")) if row["repo_id"] in selection}
 INDEPENDENT = {"external", "itmo_other_team", "unknown"}
 
 
@@ -60,7 +60,7 @@ for row in sorted(lag_repo, key=lambda r: r["days"]):
     print(f"  {row['repo']}: {row['days']} дней ({row['days'] / 365:.1f} лет)")
 
 print("\ncoverage:")
-print("  repositories in population:", len(repos))
+print("  repositories in selection:", len(repos))
 print("  without forks:", sum(1 for r in repos.values() if not r["forks"]))
 print("  forks:", sum(len(r["forks"]) for r in repos.values()))
 print("  API errors at repository level:", [(r["owner"], r["name"], r["api_status"]) for r in repos.values() if r["api_status"] != 200])

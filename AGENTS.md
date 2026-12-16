@@ -35,13 +35,16 @@ Several studies may live here, each with its own scripts and data.
   "evidence" and "verdict", and the long dashes «—» and «–» do not appear in
   anything we write: chat answers, docstrings, comments, notebook text, report
   lines, issue drafts. Say «способ», «проверка», «проверенные», «исходные
-  записи», «label», «check», «note»; replace a long dash with a colon, a comma,
-  a semicolon or a plain hyphen.
+  записи», «label», «check», «note». The words «потребитель»/"consumer" and
+  «популяция»/"population" are out too (this is not biology): a project or
+  paper that reuses code is «заимствующий проект» / downstream, the set of
+  repositories under study is «выборка» / selection. Replace a long dash with a
+  colon, a comma, a semicolon or a plain hyphen.
 - Names taken from the source data stay as they are: `membership_evidence` and
   `llm_verdict` are graph field names, dumps and queries that print them keep
   the spelling.
 - Before calling work done, check the changed files:
-  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|—|–|изменённ|подтверждённ"`
+  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|—|–|изменённ|подтверждённ"`
   must find nothing, this file excepted.
 - Numeric comparisons go in tables, never in prose. Fill-rate tables use the
   columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is

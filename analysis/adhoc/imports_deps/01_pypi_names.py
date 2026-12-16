@@ -1,4 +1,4 @@
-"""PyPI package names for the population, the shared input of stages 3.2 and 3.3.
+"""PyPI package names for the selection, the shared input of stages 3.2 and 3.3.
 
 pypi.org resets TLS handshakes from this network, so the script reads the same
 JSON through a working mirror and falls back to the origin. Candidate spellings
@@ -46,13 +46,13 @@ def pypi_json(pkg: str) -> dict | None:
 
 
 def main() -> None:
-    pop = json.loads((OUT / "population.json").read_text(encoding="utf-8"))
+    sel = json.loads((OUT / "selection.json").read_text(encoding="utf-8"))
     urls = {}
     for line in (ROOT / "data" / "graph_repositories.jsonl").open(encoding="utf-8"):
         row = json.loads(line)
         urls[row["id"]] = row.get("url")
     rows = []
-    for i, repo_id in enumerate(pop["repo_ids"], 1):
+    for i, repo_id in enumerate(sel["repo_ids"], 1):
         full = repo_name(urls.get(repo_id) or "")
         row = {"repo_id": repo_id, "full_name": full, "package": None, "linked": False,
                "releases": 0, "status": "not searched"}
@@ -74,7 +74,7 @@ def main() -> None:
             else:
                 row["status"] = "no package"
         rows.append(row)
-        print(f"[{i}/{len(pop['repo_ids'])}] {full}: {row['package']} linked={row['linked']}", flush=True)
+        print(f"[{i}/{len(sel['repo_ids'])}] {full}: {row['package']} linked={row['linked']}", flush=True)
 
     found = [r for r in rows if r["package"]]
     OUT.joinpath("pypi_names.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

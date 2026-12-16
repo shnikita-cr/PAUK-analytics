@@ -1,6 +1,6 @@
-"""External code-search consumers: imports (stage 3.2) and declarations (3.3).
+"""Downstream projects by code search: imports (stage 3.2) and declarations (3.3).
 
-For every Python project in the population the script asks GitHub code search
+For every Python project in the selection the script asks GitHub code search
 who imports the module and who declares the package as a dependency. One query
 is issued once even when several repositories share a module name. Searches
 have a stricter rate limit than the rest of the API, hence the sleep.
@@ -65,14 +65,14 @@ def search(q: str) -> tuple[int, list[dict]]:
 
 
 def main() -> None:
-    pop = json.loads((OUT / "population.json").read_text(encoding="utf-8"))
+    sel = json.loads((OUT / "selection.json").read_text(encoding="utf-8"))
     packages = {r["repo_id"]: r.get("package")
                 for r in json.loads((OUT / "pypi_names.json").read_text(encoding="utf-8"))}
     graph = {}
     for line in (ROOT / "data" / "graph_repositories.jsonl").open(encoding="utf-8"):
         row = json.loads(line)
         graph[row["id"]] = row
-    corpus = set(pop["repo_ids"])
+    corpus = set(sel["repo_ids"])
     forks = json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8"))
     fork_names = set()
     for f in forks if isinstance(forks, list) else forks.values():
@@ -82,7 +82,7 @@ def main() -> None:
 
     rows = []
     seen_queries: dict[str, tuple[int, list[dict]]] = {}
-    for repo_id in pop["repo_ids"]:
+    for repo_id in sel["repo_ids"]:
         meta = graph.get(repo_id) or {}
         full = repo_name(meta.get("url") or "")
         if not full or (meta.get("language") or "").lower() not in ("python", ""):
@@ -110,23 +110,23 @@ def main() -> None:
                     kinds[kind]["repos"][name] = same_owner
         rows.append({"repo_id": repo_id, "full_name": full,
                      "queries": {k: {"total": v["total"],
-                                     "consumers": [{"repo": r, "same_owner": o}
+                                     "downstream": [{"repo": r, "same_owner": o}
                                                    for r, o in v["repos"].items()]}
                                  for k, v in kinds.items()}})
 
-    with (OUT / "code_consumers.jsonl").open("w", encoding="utf-8") as fh:
+    with (OUT / "code_downstream.jsonl").open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print("\nитоги по внешним потребителям (другие владельцы):")
+    print("\nитоги по внешним заимствующим проектам (другие владельцы):")
     for row in rows:
         ext = set()
         for v in row["queries"].values():
-            ext |= {c["repo"] for c in v["consumers"] if not c["same_owner"]}
+            ext |= {c["repo"] for c in v["downstream"] if not c["same_owner"]}
         if ext:
             known = sum(1 for e in ext if e.lower() in fork_names)
             inc = sum(1 for e in ext if "github_" + e.lower().replace("/", "_") in corpus)
-            print(f"  {row['full_name']}: внешних {len(ext)} | уже в списке форков {known} | внутри популяции {inc}")
-    print(f"записано: {OUT / 'code_consumers.jsonl'}")
+            print(f"  {row['full_name']}: внешних {len(ext)} | уже в списке форков {known} | внутри выборки {inc}")
+    print(f"записано: {OUT / 'code_downstream.jsonl'}")
 
 
 if __name__ == "__main__":
