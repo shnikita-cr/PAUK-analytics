@@ -62,6 +62,7 @@ CELLS = [
     from pathlib import Path
 
     import matplotlib.pyplot as plt
+    import networkx as nx
     import numpy as np
     import pandas as pd
     from IPython.display import Markdown, display
@@ -1451,35 +1452,17 @@ CELLS = [
     connected = [node for node in repo_adj if repo_adj[node]]
 
 
-    def spring_layout(nodes: list[str], edges: dict, steps: int = 260, seed: int = 7):
-        rng = np.random.default_rng(seed)
-        index = {node: position for position, node in enumerate(nodes)}
-        coords = rng.uniform(-1.0, 1.0, (len(nodes), 2))
-        area = 1.0 / max(1, len(nodes))
-        temperature = 0.12
-        for _ in range(steps):
-            disp = np.zeros_like(coords)
-            for left, right in combinations(range(len(nodes)), 2):
-                delta = coords[left] - coords[right]
-                distance = float(np.hypot(*delta)) or 1e-4
-                push = area / distance
-                disp[left] += delta * push
-                disp[right] -= delta * push
-            for (left, right), weight in edges.items():
-                if left not in index or right not in index:
-                    continue
-                delta = coords[index[left]] - coords[index[right]]
-                distance = float(np.hypot(*delta)) or 1e-4
-                pull = distance * distance / area * min(3.0, weight)
-                disp[index[left]] -= delta * pull
-                disp[index[right]] += delta * pull
-            length = np.hypot(disp[:, 0], disp[:, 1]).clip(min=1e-6)[:, None]
-            coords += disp / length * np.minimum(length, temperature)
-            temperature *= 0.975
-        return {node: tuple(coords[position]) for node, position in index.items()}
+    def force_atlas_2(nodes: list[str], edges: dict, n_iter: int = 250, seed: int = 7):
+        graph = nx.Graph()
+        graph.add_nodes_from(nodes)
+        node_set = set(nodes)
+        for (left, right), weight in edges.items():
+            if left in node_set and right in node_set:
+                graph.add_edge(left, right, weight=max(1, int(weight)))
+        return nx.forceatlas2_layout(graph, max_iter=n_iter, weight="weight", seed=seed)
 
 
-    positions = spring_layout(connected, {tuple(sorted(edge)): weight for edge, weight in all_repo_edges.items()})
+    positions = force_atlas_2(connected, {tuple(sorted(edge)): weight for edge, weight in all_repo_edges.items()}, n_iter=300, seed=7)
     node_colors = np.array([communities[node] for node in connected])
 
     fig, ax = plt.subplots(figsize=(12, 12))
@@ -1710,7 +1693,7 @@ CELLS = [
 
     dept_nodes = top_depts
     dept_edges = {tuple(sorted(pair)): weight for pair, weight in cross_dept.items()}
-    dept_positions = spring_layout(dept_nodes, dept_edges, steps=240, seed=11)
+    dept_positions = force_atlas_2(dept_nodes, dept_edges, n_iter=240, seed=11)
     fig, ax = plt.subplots(figsize=(11, 11))
     for (first, second), weight in cross_dept.items():
         ax.plot([dept_positions[first][0], dept_positions[second][0]],
