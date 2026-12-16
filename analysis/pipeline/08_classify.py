@@ -81,7 +81,6 @@ def main() -> None:
     owners = {(row["login"] or "").casefold(): row for row in load_json("fork_owners.json")}
     mongo_repos = {row["id"]: row for row in load_lines("repositories")}
     ownership = load_json("repo_ownership.json")
-    ownership_by_id = {row["id"]: row for row in ownership}
     itmo_repos = {row["id"]: row for row in ownership if row["is_itmo"]}
     pauk_logins = {row["github"].casefold() for row in load_lines("graph_persons_github") if row.get("github")}
     orgs = {
@@ -106,17 +105,21 @@ def main() -> None:
             upstream_authors[repo_id] |= authored_by_pub.get(pub_id, set())
 
     # A repository counts as ITMO's own scientific code when it is not itself a
-    # fork and its owner is either an ITMO organization or an author of a
-    # publication that implements it. A bare Person.github match is weaker: a
-    # cited third-party tool can belong to someone who merely co-authored a paper.
+    # fork and repo_ownership marks its owner as ITMO by any of the collected
+    # means. The strength of the owner mark is recorded per repository in
+    # selection.json so that strict and broad samples stay comparable (RQ6).
+    def owner_basis(repo_id: str) -> str:
+        repo = itmo_repos[repo_id]
+        if "org_catalog" in repo["itmo_sources"]:
+            return "org_catalog"
+        if repo["owner"] in upstream_authors.get(repo_id, set()):
+            return "paper_author"
+        return "login_or_profile"
+
     itmo_repos = {
         repo_id: repo
         for repo_id, repo in itmo_repos.items()
         if not (mongo_repos.get(repo_id) or {}).get("is_fork")
-        and (
-            "org_catalog" in repo["itmo_sources"]
-            or repo["owner"] in upstream_authors.get(repo_id, set())
-        )
     }
 
     forks = []
@@ -257,7 +260,14 @@ def main() -> None:
         })
 
     (OUT / "selection.json").write_text(
-        json.dumps({"repo_ids": sorted(itmo_repos)}, ensure_ascii=False), encoding="utf-8"
+        json.dumps(
+            {
+                "repo_ids": sorted(itmo_repos),
+                "owner_basis": {repo_id: owner_basis(repo_id) for repo_id in itmo_repos},
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
     )
     (OUT / "forks_classified.json").write_text(json.dumps(forks, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"selection repositories: {len(itmo_repos)}")
@@ -269,16 +279,11 @@ def main() -> None:
     print("derivative independence:", dict(Counter(f["independence"] for f in deriv)))
 
     funnel = []
-    for repo_id, repo in repos.items():
+    for repo_id in repos:
         if repo_id in itmo_repos:
             reason = "included"
         elif (mongo_repos.get(repo_id) or {}).get("is_fork"):
             reason = "upstream is a fork"
-        elif (
-            "org_catalog" not in (ownership_by_id.get(repo_id) or {}).get("itmo_sources", [])
-            and repo["owner"] not in upstream_authors.get(repo_id, set())
-        ):
-            reason = "no ITMO owner marker"
         else:
             reason = "not in the ITMO ownership list"
         funnel.append({"repo_id": repo_id, "included": reason == "included", "reason": reason})
