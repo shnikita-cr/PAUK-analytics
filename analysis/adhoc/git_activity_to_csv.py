@@ -150,16 +150,16 @@ def build_identities(pairs: list[tuple[str, str]], email_counts: Counter) -> tup
                       and (names_by_email[o] & names_by_email[email]
                            or local_part(o) == local_part(email))}
         if candidates:
-            verdict = "probably the same person as candidate_identity"
+            note = "probably the same person as candidate_identity"
         elif len(names_by_email[email]) > 1:
-            verdict = "two names on one address - split account or shared inbox"
+            note = "two names on one address - split account or shared inbox"
         else:
-            verdict = "standalone, nothing to merge"
+            note = "standalone, nothing to merge"
         review.append({
             "author_names": " / ".join(sorted(names_by_email[email])),
             "author_email": email, "author_commits": commits,
             "candidate_identity": "; ".join(sorted(candidates)),
-            "verdict": verdict,
+            "note": note,
         })
     return owner, review
 
