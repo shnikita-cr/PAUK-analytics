@@ -47,10 +47,17 @@ Every folder holds `mongo.archive.gz`, `neo4j.dump`, `system.dump` and
 ```bash
 D=tmp/dumps/$ID
 mkdir -p "$D"
-for f in mongo.archive.gz neo4j.dump system.dump manifest.json; do
-  ssh "$PAUK_DUMP_SSH" "sudo -n cat $PAUK_DUMP_DIR/$ID/$f" > "$D/$f"
-done
+rsync -ah --partial --append-dest --info=progress2 \
+  --rsync-path="sudo -n rsync" \
+  "$PAUK_DUMP_SSH:$PAUK_DUMP_DIR/$ID/" "$D/"
 ```
+
+`--info=progress2` prints overall percent, speed and time left. If the network
+drops, rerun the same command: `--partial` keeps the half-finished file and
+`--append-dest` continues it from the stopped byte. Dump files are written once
+and never edited, so appending is safe. The server needs `rsync` and
+passwordless `sudo rsync`; if it lacks them, fall back to the `sudo -n cat`
+loop per file and start that file over after a drop.
 
 ## 3. Load Mongo
 
