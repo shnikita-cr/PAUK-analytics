@@ -50,10 +50,14 @@ def module_names(full: str, package: str | None) -> list[str]:
 def search(q: str) -> tuple[int, list[dict]]:
     status = 0
     for _ in range(3):
-        r = requests.get(
-            "https://api.github.com/search/code", params={"q": q, "per_page": 100},
-            headers=HEADERS, timeout=60,
-        )
+        try:
+            r = requests.get(
+                "https://api.github.com/search/code", params={"q": q, "per_page": 100},
+                headers=HEADERS, timeout=60,
+            )
+        except requests.RequestException:
+            time.sleep(30)
+            continue
         status = r.status_code
         if status in (403, 429):
             time.sleep(int(r.headers.get("retry-after") or 30))
