@@ -1473,7 +1473,10 @@ CELLS = [
 
 
     positions = force_atlas_2(connected, {tuple(sorted(edge)): weight for edge, weight in all_repo_edges.items()}, n_iter=300, seed=7)
-    node_colors = np.array([communities[node] for node in connected])
+    # Communities stay discrete labels but are drawn on one continuous gradient ordered by community size.
+    community_order = sorted(community_sizes, key=lambda cid: -community_sizes[cid])
+    community_rank = {cid: rank for rank, cid in enumerate(community_order)}
+    node_colors = np.array([community_rank[communities[node]] for node in connected], dtype=float)
 
     fig, ax = plt.subplots(figsize=(12, 12))
     for (left, right), weight in all_repo_edges.items():
@@ -1486,7 +1489,7 @@ CELLS = [
         [positions[node][1] for node in connected],
         s=[18 + 26 * repo_degree[node] for node in connected],
         c=node_colors,
-        cmap="tab20",
+        cmap="viridis",
         alpha=0.92,
         zorder=2,
         edgecolors="black",
@@ -1494,14 +1497,16 @@ CELLS = [
     )
     ax.set_title("Проекция репозиториев по общим авторам: размер по степени, цвет по сообществу")
     ax.set_axis_off()
-    fig.colorbar(scatter, ax=ax, label="идентификатор сообщества", shrink=0.75)
+    colorbar = fig.colorbar(scatter, ax=ax, shrink=0.75, label="непрерывная шкала сообществ по размеру")
+    colorbar.set_ticks(list(range(len(community_order))),
+                       labels=[f"сообщество {rank} ({community_sizes[cid]} реп.)" for rank, cid in enumerate(community_order)])
     plt.tight_layout()
     plt.show()
 
     top_central = sorted(connected, key=lambda node: -repo_degree[node])[:18]
     fig, ax = plt.subplots(figsize=(9, 5.5))
     ax.bar([node.split("/")[-1][-10:] for node in top_central], [repo_degree[node] for node in top_central],
-           color=[plt.cm.tab20(communities[node] % 20) for node in top_central])
+           color=[plt.cm.viridis(community_rank[communities[node]] / max(1, len(community_order) - 1)) for node in top_central])
     ax.set_ylabel("взвешенная степень по общим авторам")
     ax.set_xlabel("репозиторий ИТМО (хвост имени)")
     ax.set_title("Самые центральные репозитории, цвет по сообществу")
@@ -2156,14 +2161,14 @@ CELLS = [
     struct_rank = sorted(sel_ids, key=lambda rid: -repo_degree.get(rid, 0))
     show_table(
         "Таблица 3. Структурные метрики проекции репозиториев по общим авторам, первые 15",
-        ["Репозиторий", "Рёбер", "Взвешенная степень", "Компонента", "Сообщество", "PageRank", "Посредничество"],
+        ["Репозиторий", "Рёбер", "Взвешенная степень", "Компонента", "Сообщество (номер на шкале рисунка)", "PageRank", "Посредничество"],
         [
             [
                 rid.split("/")[-1],
                 str(sum(1 for (left, right) in all_repo_edges if rid in (left, right))),
                 str(repo_degree.get(rid, 0)),
                 str(component_sizes.get(find(rid), 1)),
-                str(communities.get(rid, "нет рёбер")),
+                str(community_rank[communities[rid]]) if rid in communities else "нет рёбер",
                 "не посчитано",
                 "не посчитано",
             ]
