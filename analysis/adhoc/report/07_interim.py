@@ -166,7 +166,7 @@ def plot_teams(strength, h_lists, name_of, path):
     top = sorted(strength, key=lambda r: -r[2])[:12][::-1]
     axes[1].boxplot(
         [h_lists[r[0]] for r in top],
-        vert=False,
+        orientation="horizontal",
         tick_labels=[name_of.get(r[0], r[0]) for r in top],
         flierprops={"marker": ".", "markersize": 5},
     )
@@ -200,6 +200,11 @@ def main() -> None:
         for w, hit in flags.items():
             if hit:
                 pair_counts[w] += 1
+    n_fork_repos = len({f["repo_id"] for f in forks} & res["selection"])
+    n_mention_repos = len(
+        {r["target_id"] for r in load_lines("mentions.jsonl") if r["target_label"] == "Repository" and r["target_id"] in res["selection"]}
+    )
+    n_oa_repos = len({rid for r in load_lines("openalex_cited_by.jsonl") for rid in set(r["source_repos"]) & res["selection"]})
 
     plot_funnel(steps, FIG / "funnel.png")
     plot_forks(forks, FIG / "forks.png")
@@ -294,6 +299,21 @@ def main() -> None:
         "",
         "Выборка построена по ребру `IMPLEMENTS`, поэтому вторая строка закрывает все 113 репозиториев: "
         "это отправная точка, а не находка.",
+        "",
+        "Таблица заполненности: сколько репозиториев способ мог охватить в принципе "
+        "(МАКС), сколько охватил, и чем можно дополнить.",
+        "",
+        "| Способ | МАКС | Текущее состояние | Можно добавить | % от макс |",
+        "|---|---:|---:|---:|---:|",
+        f"| форки с правками | {n_fork_repos} (у репозитория есть хотя бы один форк) | {per_way['changed_forks']} | {n_fork_repos - per_way['changed_forks']} | {100 * per_way['changed_forks'] / n_fork_repos:.0f}% |",
+        f"| связь в графе | {len(res['selection'])} (выборка построена по ней) | {per_way['implements']} | 0 | 100% |",
+        f"| URL в тексте | {n_mention_repos} (на репозиторий есть ссылка в тексте) | {per_way['mentions']} | 0 | 100% |",
+        f"| цитаты OpenAlex | {n_oa_repos} (работы проекта найдены в OpenAlex) | {per_way['cites']} | 0 | 100% |",
+        "",
+        "Заполненность меньше ста процентов только у форков: у 31 репозитория форки есть, "
+        "но правок в них не найдено; это граница метода, а не пропуск. У цитирований потолок ниже "
+        f"всех 113: {113 - n_oa_repos} репозиториев вообще не представлены в OpenAlex, "
+        "обратное цитирование для них недоступно.",
         "",
         "Матрица ниже показывает, где способы подтверждают друг друга. Клетка (A, B) это число репозиториев, "
         "где оба способа нашли переиспользование; на диагонали число репозиториев способа. "
