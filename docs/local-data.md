@@ -3,7 +3,7 @@
 How to bring the PAUK MongoDB and Neo4j dumps from the staging server to the
 local databases started by `compose.yml`.
 
-Three steps: read the dump list on the server, download one dump into
+Three steps: pick the freshest dump on the server, download it into
 `tmp/dumps/<id>/`, load it into the local Mongo and Neo4j.
 
 `tmp/` is ignored by git. The dumps are large and `manifest.json` carries
@@ -26,6 +26,15 @@ volume path gets rewritten.
 
 ## 1. Pick a dump
 
+The freshest folder (newest modification time) becomes the working `ID`:
+
+```bash
+ID=$(ssh "$PAUK_DUMP_SSH" "sudo ls -1dt $PAUK_DUMP_DIR/*/ | head -1 | xargs -n1 basename")
+echo "$ID"
+```
+
+To take another dump, list the folders and set `ID` by hand:
+
 ```bash
 ssh "$PAUK_DUMP_SSH" "sudo ls -1dt $PAUK_DUMP_DIR/*/ | head"
 ```
@@ -36,7 +45,6 @@ Every folder holds `mongo.archive.gz`, `neo4j.dump`, `system.dump` and
 ## 2. Download into tmp/dumps
 
 ```bash
-ID=<dump-id>
 D=tmp/dumps/$ID
 mkdir -p "$D"
 for f in mongo.archive.gz neo4j.dump system.dump manifest.json; do
