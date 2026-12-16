@@ -109,10 +109,10 @@ def main() -> None:
                     same_owner = name.split("/")[0].lower() == owner
                     kinds[kind]["repos"][name] = same_owner
         rows.append({"repo_id": repo_id, "full_name": full,
-                     "channels": {k: {"total": v["total"],
-                                      "consumers": [{"repo": r, "same_owner": o}
-                                                    for r, o in v["repos"].items()]}
-                                  for k, v in kinds.items()}})
+                     "queries": {k: {"total": v["total"],
+                                     "consumers": [{"repo": r, "same_owner": o}
+                                                   for r, o in v["repos"].items()]}
+                                 for k, v in kinds.items()}})
 
     with (OUT / "code_consumers.jsonl").open("w", encoding="utf-8") as fh:
         for row in rows:
@@ -120,7 +120,7 @@ def main() -> None:
     print("\nитоги по внешним потребителям (другие владельцы):")
     for row in rows:
         ext = set()
-        for v in row["channels"].values():
+        for v in row["queries"].values():
             ext |= {c["repo"] for c in v["consumers"] if not c["same_owner"]}
         if ext:
             known = sum(1 for e in ext if e.lower() in fork_names)
