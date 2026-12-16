@@ -1459,7 +1459,9 @@ CELLS = [
         for (left, right), weight in edges.items():
             if left in node_set and right in node_set:
                 graph.add_edge(left, right, weight=max(1, int(weight)))
-        return nx.forceatlas2_layout(graph, max_iter=n_iter, weight="weight", seed=seed)
+        # linlog and gravity keep dense chains from collapsing into a strip and pull isolated nodes back.
+        return nx.forceatlas2_layout(graph, max_iter=n_iter, weight="weight", seed=seed,
+                                     linlog=True, strong_gravity=True)
 
 
     positions = force_atlas_2(connected, {tuple(sorted(edge)): weight for edge, weight in all_repo_edges.items()}, n_iter=300, seed=7)
