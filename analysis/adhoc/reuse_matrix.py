@@ -27,7 +27,8 @@ def load_lines(name: str) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def main() -> None:
+def compute() -> dict:
+    """Build the (repository, reusing publication) table and its overlaps."""
     selection = set(load_json("selection.json")["repo_ids"])
     forks = load_json("forks_classified.json")
     implements = load_lines("implements.jsonl")
@@ -76,23 +77,31 @@ def main() -> None:
             for b in present:
                 overlap[a][b] += 1
 
-    print("reuse pairs:", len(reuse_pairs), "| repositories with any confirmation:", len(repos))
-    print("\nrepos per way:")
-    for c in WAYS:
-        print(f"  {c}: {sum(1 for r in repos.values() if r.get(c))}")
-    print("\noverlap matrix (rows of repositories):")
-    print("  " + " | ".join(f"{c[:12]:>12}" for c in WAYS))
-    for a in WAYS:
-        print(f"{a[:14]:>14} " + " | ".join(f"{overlap[a][b]:>12}" for b in WAYS))
-
     github_only = sum(
         1 for r in repos.values() if r.get("changed_forks") and not (r.get("implements") or r.get("mentions") or r.get("cites"))
     )
     science_only = sum(
         1 for r in repos.values() if (r.get("implements") or r.get("mentions") or r.get("cites")) and not r.get("changed_forks")
     )
-    print(f"\nchanged forks but no scientific confirmation: {github_only} repositories")
-    print(f"scientific confirmation but no changed forks: {science_only} repositories")
+    return {
+        "selection": selection, "forks": forks, "reuse_pairs": reuse_pairs, "repos": repos,
+        "overlap": overlap, "ways": WAYS, "github_only": github_only, "science_only": science_only,
+    }
+
+
+def main() -> None:
+    """Console summary of the cross-way reuse matrix."""
+    res = compute()
+    print("reuse pairs:", len(res["reuse_pairs"]), "| repositories with any confirmation:", len(res["repos"]))
+    print("\nrepos per way:")
+    for c in res["ways"]:
+        print(f"  {c}: {sum(1 for r in res['repos'].values() if r.get(c))}")
+    print("\noverlap matrix (rows of repositories):")
+    print("  " + " | ".join(f"{c[:12]:>12}" for c in res["ways"]))
+    for a in res["ways"]:
+        print(f"{a[:14]:>14} " + " | ".join(f"{res['overlap'][a][b]:>12}" for b in res["ways"]))
+    print(f"\nchanged forks but no scientific confirmation: {res['github_only']} repositories")
+    print(f"scientific confirmation but no changed forks: {res['science_only']} repositories")
 
 
 if __name__ == "__main__":
