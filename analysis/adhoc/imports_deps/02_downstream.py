@@ -100,8 +100,8 @@ def main() -> None:
                     seen_queries[q] = search(q)
                     print(f"[{len(seen_queries)}] {q} -> {seen_queries[q][0]}", flush=True)
                     time.sleep(SLEEP)
-                total, items = seen_queries[q]
-                kinds.setdefault(kind, {"total": total, "repos": {}})
+                _, items = seen_queries[q]
+                kinds.setdefault(kind, {"repos": {}})
                 for it in items:
                     name = it["repository"]["full_name"]
                     if name.lower() == full.lower():
@@ -109,8 +109,7 @@ def main() -> None:
                     same_owner = name.split("/")[0].lower() == owner
                     kinds[kind]["repos"][name] = same_owner
         rows.append({"repo_id": repo_id, "full_name": full,
-                     "queries": {k: {"total": v["total"],
-                                     "downstream": [{"repo": r, "same_owner": o}
+                     "queries": {k: {"downstream": [{"repo": r, "same_owner": o}
                                                    for r, o in v["repos"].items()]}
                                  for k, v in kinds.items()}})
 
