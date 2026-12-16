@@ -28,7 +28,7 @@ CELLS = [
     md("""\
     # Ответы на аналитические научные вопросы PAUK-analytics
 
-    Блокнот даёт полный ответ по вопросам 1-37 из `data/PAUK-analytics_graph_analysis_questions.md`.
+    Блокнот даёт полный ответ по вопросам 1-37 из `analysis/notebooks/PAUK-analytics_graph_analysis_questions.md`.
     Для каждого вопроса указаны статус, метод, источник, найденные значения, ограничение и следующий шаг.
     Живой сервер не использовался: все числа получены из локальных выгрузок `data/` и артефактов `data/out/`.
 
@@ -66,7 +66,8 @@ CELLS = [
     import numpy as np
     import pandas as pd
     from IPython.display import Markdown, display
-    from scipy.stats import spearmanr
+    from matplotlib.colors import LinearSegmentedColormap
+    from scipy.stats import gaussian_kde, spearmanr
 
     pd.set_option("display.max_colwidth", 160)
 
@@ -119,26 +120,50 @@ CELLS = [
         return 100 * sum(vals[:n]) / total
 
 
-    def trimmed(values: list, k: float = 1.5):
+    MONO = LinearSegmentedColormap.from_list("mono", ["#dbe9f6", "#08306b"])
+
+
+    def density_keep(values: list, floor: float = 0.05) -> np.ndarray:
+        # Keep points whose kernel density is at least 5% of the peak: this drops
+        # sparse-tail outliers without cutting the whole upper tail of a skewed metric
+        # the way an IQR fence does.
+        arr = np.asarray(values, dtype=float)
+        if arr.size == 0 or float(arr.std()) == 0.0:
+            return np.ones(arr.size, dtype=bool)
+        dens = gaussian_kde(arr)(arr)
+        return dens >= floor * dens.max()
+
+
+    def force_atlas_2(nodes: list[str], edges: dict, n_iter: int = 250, seed: int = 7):
+        graph = nx.Graph()
+        graph.add_nodes_from(nodes)
+        node_set = set(nodes)
+        for (left, right), weight in edges.items():
+            if left in node_set and right in node_set:
+                graph.add_edge(left, right, weight=max(1, int(weight)))
+        # linlog and gravity keep dense chains from collapsing into a strip and pull isolated nodes back.
+        return nx.forceatlas2_layout(graph, max_iter=n_iter, weight="weight", seed=seed,
+                                     linlog=True, strong_gravity=True)
+
+
+    def trimmed(values: list):
         arr = np.asarray(values, dtype=float)
         if arr.size == 0:
             return [], 0
-        q1, q3 = np.percentile(arr, [25, 75])
-        fence = q3 + k * (q3 - q1)
-        kept = [float(value) for value in arr if value <= fence]
+        keep = density_keep(arr)
+        kept = [float(value) for value, flag in zip(arr, keep) if flag]
         return kept, int(arr.size - len(kept))
 
 
     def pair_hist(name: str, values: list, bins: int = 14, unit: str = "значение") -> None:
         kept, dropped = trimmed(values)
-        high = max(kept) if kept else 0
         fig, axes = plt.subplots(1, 2, figsize=(11.5, 3.9))
         axes[0].hist(values, bins=bins, alpha=0.85, color="steelblue")
         axes[0].set_title(f"{name}: все значения")
         axes[0].set_ylabel("объектов")
         axes[0].annotate(f"макс {max(values):g}", xy=(0.98, 0.9), xycoords="axes fraction", ha="right", fontsize=9)
         axes[1].hist(kept, bins=max(4, bins // 2), alpha=0.85, color="seagreen")
-        axes[1].set_title(f"{name}: убрано {dropped} выбросов выше {high:g}")
+        axes[1].set_title(f"{name}: убрано {dropped} выбросов по плотности")
         axes[1].set_xlabel(unit)
         axes[1].set_ylabel("объектов")
         plt.tight_layout()
@@ -146,23 +171,25 @@ CELLS = [
 
 
     def pair_scatter(x: list, y: list, xlabel: str, ylabel: str, title: str) -> None:
-        kept_x, _ = trimmed(x)
-        kept_y, _ = trimmed(y)
-        fence_x = max(kept_x) if kept_x else float("inf")
-        fence_y = max(kept_y) if kept_y else float("inf")
-        mask = [a <= fence_x and b <= fence_y for a, b in zip(x, y)]
-        dropped = mask.count(False)
+        mask = density_keep(x) & density_keep(y)
+        dropped = int(np.count_nonzero(~mask))
         fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
         axes[0].scatter(x, y, alpha=0.6, s=28)
         axes[0].set_title(f"{title}: все значения")
-        axes[1].scatter([v for v, keep in zip(x, mask) if keep], [v for v, keep in zip(y, mask) if keep],
-                        alpha=0.7, s=28, color="seagreen")
-        axes[1].set_title(f"{title}: убрано {dropped} выбросов")
+        axes[1].scatter(np.asarray(x)[mask], np.asarray(y)[mask], alpha=0.7, s=28, color="seagreen")
+        axes[1].set_title(f"{title}: убрано {dropped} выбросов по плотности")
         for ax in axes:
             ax.set_xlabel(xlabel)
             ax.set_ylabel(ylabel)
         plt.tight_layout()
         plt.show()
+
+
+    def clean_scatter(ax, x: list, y: list) -> int:
+        # Scatter with density-based outlier cleaning; returns the dropped count.
+        mask = density_keep(x) & density_keep(y)
+        ax.scatter(np.asarray(x)[mask], np.asarray(y)[mask], alpha=0.65, s=30, color="seagreen")
+        return int(np.count_nonzero(~mask))
 
 
     def md_table(headers: list[str], rows: list[list[object]]) -> str:
@@ -437,31 +464,33 @@ CELLS = [
         ],
     )
 
-    fig, axes = plt.subplots(2, 2, figsize=(11.5, 7.5))
+    fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.2))
     for ax, values, title, xlabel in [
         (axes[0, 0], pub_counts, "Связки IMPLEMENTS", "число публикаций на репозиторий"),
         (axes[0, 1], author_counts, "Авторы статей", "число авторов на репозиторий"),
         (axes[1, 0], stars, "Звёзды GitHub", "число звёзд на репозиторий"),
         (axes[1, 1], fork_nums, "Форки GitHub", "число форков на репозиторий"),
     ]:
-        ax.hist(values, bins=12, alpha=0.75)
-        ax.set_title(title)
+        kept, dropped = trimmed(values)
+        ax.hist(kept, bins=12, alpha=0.75, color="seagreen")
+        ax.set_title(f"{title}: без {dropped} выбросов по плотности")
         ax.set_xlabel(xlabel)
         ax.set_ylabel("репозиториев")
     plt.tight_layout()
     plt.show()
 
-    fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
+    fig, axes = plt.subplots(1, 4, figsize=(13.5, 4.2))
     for ax, values, name in [
         (axes[0], pub_counts, "число публикаций"),
         (axes[1], author_counts, "число авторов"),
         (axes[2], stars, "число звёзд"),
         (axes[3], fork_nums, "число форков"),
     ]:
-        ax.boxplot(values, showfliers=True)
+        kept, _ = trimmed(values)
+        ax.boxplot(kept, showfliers=True)
         ax.set_ylabel(name)
         ax.set_xticks([])
-    fig.suptitle("Разброс показателей, вопросы 3 и 7")
+    fig.suptitle("Разброс показателей после чистки выбросов по плотности, вопросы 3 и 7")
     plt.tight_layout()
     plt.show()
 
@@ -507,8 +536,8 @@ CELLS = [
     axes[1].set_title("Основание привязки владельца")
     axes[1].set_ylabel("репозиториев")
     axes[1].tick_params(axis="x", rotation=15)
-    axes[2].scatter(pub_counts, author_counts, alpha=0.65, s=28)
-    axes[2].set_title("Публикации и авторы проекта")
+    clean_scatter(axes[2], pub_counts, author_counts)
+    axes[2].set_title("Публикации и авторы проекта, без выбросов по плотности")
     axes[2].set_xlabel("число публикаций")
     axes[2].set_ylabel("число авторов")
     plt.tight_layout()
@@ -563,10 +592,10 @@ CELLS = [
         (axes[1, 0], fork_nums, cite_counts, "число форков", "число обратных цитирований"),
         (axes[1, 1], stars, mention_flags, "число звёзд", "URL в тексте (0 или 1)"),
     ]:
-        ax.scatter(x, y, alpha=0.65, s=28)
+        clean_scatter(ax, x, y)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
-        ax.set_title(f"{xlabel} против {ylabel}")
+        ax.set_title(f"{xlabel} против {ylabel}, без выбросов по плотности")
     plt.tight_layout()
     plt.show()
 
@@ -651,19 +680,19 @@ CELLS = [
     angles = np.linspace(0, 2 * np.pi, len(repo_scope), endpoint=False)
     repo_pos = {rid: (np.cos(angle), np.sin(angle)) for rid, angle in zip(repo_scope, angles)}
 
-    fig, ax = plt.subplots(figsize=(9, 9))
+    fig, ax = plt.subplots(figsize=(11.5, 11.5))
     for (left, right), weight in repo_edges.items():
         x_pair = [repo_pos[left][0], repo_pos[right][0]]
         y_pair = [repo_pos[left][1], repo_pos[right][1]]
-        ax.plot(x_pair, y_pair, color="steelblue", alpha=min(0.7, 0.12 + weight * 0.12), linewidth=0.5 + weight * 0.3)
-    sizes = [30 + 10 * len(authors_by_repo[rid]) for rid in repo_scope]
+        ax.plot(x_pair, y_pair, color="steelblue", alpha=min(0.7, 0.12 + weight * 0.12), linewidth=0.6 + weight * 0.4)
+    sizes = [45 + 16 * len(authors_by_repo[rid]) for rid in repo_scope]
     colors = [len(depts_by_repo.get(rid, set())) for rid in repo_scope]
     scatter = ax.scatter(
         [repo_pos[rid][0] for rid in repo_scope],
         [repo_pos[rid][1] for rid in repo_scope],
         s=sizes,
         c=colors,
-        cmap="viridis",
+        cmap=MONO,
         alpha=0.9,
     )
     ax.set_title("Проекция репозиториев по общим авторам, 40 проектов")
@@ -692,21 +721,21 @@ CELLS = [
     author_angles = np.linspace(0, 2 * np.pi, len(top_authors), endpoint=False)
     author_pos = {person: (np.cos(angle), np.sin(angle)) for person, angle in zip(top_authors, author_angles)}
 
-    fig, ax = plt.subplots(figsize=(9, 9))
+    fig, ax = plt.subplots(figsize=(11.5, 11.5))
     for (left, right), weight in coauthor_edges.items():
         if left not in author_pos or right not in author_pos:
             continue
         x_pair = [author_pos[left][0], author_pos[right][0]]
         y_pair = [author_pos[left][1], author_pos[right][1]]
-        ax.plot(x_pair, y_pair, color="seagreen", alpha=min(0.7, 0.1 + weight * 0.12), linewidth=0.5 + weight * 0.3)
-    sizes = [25 + 2 * coauthor_degree[person] for person in top_authors]
+        ax.plot(x_pair, y_pair, color="seagreen", alpha=min(0.7, 0.1 + weight * 0.12), linewidth=0.6 + weight * 0.4)
+    sizes = [40 + 4 * coauthor_degree[person] for person in top_authors]
     colors = [len(author_repo_local.get(person, set())) for person in top_authors]
     scatter = ax.scatter(
         [author_pos[person][0] for person in top_authors],
         [author_pos[person][1] for person in top_authors],
         s=sizes,
         c=colors,
-        cmap="plasma",
+        cmap=MONO,
         alpha=0.9,
     )
     ax.set_title("Сеть соавторства, 30 активных авторов")
@@ -774,8 +803,8 @@ CELLS = [
     axes[1, 1].set_title("Вес рёбер соавторства")
     axes[1, 1].set_xlabel("число совместных публикаций в паре")
     axes[1, 1].set_ylabel("рёбер")
-    axes[1, 2].scatter([repo_degree[rid] for rid in sel_ids], pub_counts, alpha=0.65, s=28)
-    axes[1, 2].set_title("Степень репозитория и публикации")
+    clean_scatter(axes[1, 2], [repo_degree[rid] for rid in sel_ids], pub_counts)
+    axes[1, 2].set_title("Степень репозитория и публикации, без выбросов")
     axes[1, 2].set_xlabel("взвешенная степень по общим авторам")
     axes[1, 2].set_ylabel("число публикаций")
     plt.tight_layout()
@@ -882,8 +911,8 @@ CELLS = [
     axes[0].set_title("Jaccard авторов и разработчиков")
     axes[0].set_xlabel("доля общих людей в объединении (0..1)")
     axes[0].set_ylabel("репозиториев")
-    axes[1].scatter(author_counts, dev_counts, alpha=0.65, s=28)
-    axes[1].set_title("Авторы и разработчики проекта")
+    clean_scatter(axes[1], author_counts, dev_counts)
+    axes[1].set_title("Авторы и разработчики проекта, без выбросов")
     axes[1].set_xlabel("число авторов статей")
     axes[1].set_ylabel("число разработчиков по contributors")
     plt.tight_layout()
@@ -976,8 +1005,8 @@ CELLS = [
     axes[1].set_title("Доля лидера во всех коммитах проекта")
     axes[1].set_xlabel("доля лидера в коммитах проекта (0..1)")
     axes[1].set_ylabel("проектов")
-    axes[2].scatter([item[1] for item in repo_dep], repo_shares, alpha=0.65, s=28)
-    axes[2].set_title("Объём проекта и доля лидера")
+    clean_scatter(axes[2], [item[1] for item in repo_dep], repo_shares)
+    axes[2].set_title("Объём проекта и доля лидера, без выбросов")
     axes[2].set_xlabel("число коммитов во всех форках проекта")
     axes[2].set_ylabel("доля лидера в коммитах проекта (0..1)")
     plt.tight_layout()
@@ -1032,8 +1061,8 @@ CELLS = [
     axes[1].set_title("Доля коммитов лидера в форке")
     axes[1].set_xlabel("доля лидера в коммитах форка (0..1)")
     axes[1].set_ylabel("форков")
-    axes[2].scatter([item[4] for item in dependency], shares, alpha=0.65, s=28)
-    axes[2].set_title("Размер форка и доля лидера")
+    clean_scatter(axes[2], [item[4] for item in dependency], shares)
+    axes[2].set_title("Размер форка и доля лидера, без выбросов")
     axes[2].set_xlabel("число коммитов в форке")
     axes[2].set_ylabel("доля лидера в коммитах форка (0..1)")
     plt.tight_layout()
@@ -1342,7 +1371,7 @@ CELLS = [
     md("""\
     ## Девять наборов визуализаций
 
-    Ниже собраны все девять наборов из раздела `Визуализации` файла `data/PAUK-analytics_graph_analysis_questions.md`.
+    Ниже собраны все девять наборов из раздела `Визуализации` файла `analysis/notebooks/PAUK-analytics_graph_analysis_questions.md`.
     Каждый набор показан отдельной группой графиков. Для наборов 2 и 3 сообщества ищет метка-пропаганда на проекции
     репозиториев по общим авторам: это не готовый граф сообщества из исходной базы, а проверяемая модель.
     """),
@@ -1378,10 +1407,11 @@ CELLS = [
     for name, values in series:
         pair_hist(name, values, unit=units[name])
 
-    fig, axes = plt.subplots(2, 3, figsize=(15, 5.4))
+    fig, axes = plt.subplots(2, 3, figsize=(15, 5.8))
     for ax, (name, values) in zip(axes.ravel(), series):
-        ax.boxplot(values, showfliers=True)
-        ax.set_title(f"Разброс: {name}")
+        kept, _ = trimmed(values)
+        ax.boxplot(kept, showfliers=True)
+        ax.set_title(f"Разброс после чистки: {name}")
         ax.set_ylabel(units[name])
         ax.set_xticks([])
     plt.tight_layout()
@@ -1459,43 +1489,32 @@ CELLS = [
     community_sizes = Counter(communities.values())
     connected = [node for node in repo_adj if repo_adj[node]]
 
-
-    def force_atlas_2(nodes: list[str], edges: dict, n_iter: int = 250, seed: int = 7):
-        graph = nx.Graph()
-        graph.add_nodes_from(nodes)
-        node_set = set(nodes)
-        for (left, right), weight in edges.items():
-            if left in node_set and right in node_set:
-                graph.add_edge(left, right, weight=max(1, int(weight)))
-        # linlog and gravity keep dense chains from collapsing into a strip and pull isolated nodes back.
-        return nx.forceatlas2_layout(graph, max_iter=n_iter, weight="weight", seed=seed,
-                                     linlog=True, strong_gravity=True)
-
-
     positions = force_atlas_2(connected, {tuple(sorted(edge)): weight for edge, weight in all_repo_edges.items()}, n_iter=300, seed=7)
     # Communities stay discrete labels but are drawn on one continuous gradient ordered by community size.
     community_order = sorted(community_sizes, key=lambda cid: -community_sizes[cid])
     community_rank = {cid: rank for rank, cid in enumerate(community_order)}
     node_colors = np.array([community_rank[communities[node]] for node in connected], dtype=float)
 
-    fig, ax = plt.subplots(figsize=(12, 12))
+    fig, ax = plt.subplots(figsize=(16, 14))
     for (left, right), weight in all_repo_edges.items():
         if left not in positions or right not in positions:
             continue
         ax.plot([positions[left][0], positions[right][0]], [positions[left][1], positions[right][1]],
-                color="0.55", alpha=min(0.75, 0.15 + weight * 0.15), linewidth=0.4 + weight * 0.35, zorder=1)
+                color="0.55", alpha=min(0.75, 0.15 + weight * 0.15), linewidth=0.5 + weight * 0.45, zorder=1)
     scatter = ax.scatter(
         [positions[node][0] for node in connected],
         [positions[node][1] for node in connected],
-        s=[18 + 26 * repo_degree[node] for node in connected],
+        s=[40 + 70 * repo_degree[node] for node in connected],
         c=node_colors,
-        cmap="viridis",
+        cmap=MONO,
         alpha=0.92,
         zorder=2,
         edgecolors="black",
-        linewidths=0.35,
+        linewidths=0.4,
     )
-    ax.set_title("Проекция репозиториев по общим авторам: размер по степени, цвет по сообществу")
+    for node in sorted(connected, key=lambda node: -repo_degree[node])[:12]:
+        ax.annotate(node.split("/")[-1][:18], positions[node], fontsize=8, xytext=(4, 4), textcoords="offset points")
+    ax.set_title("Проекция репозиториев по общим авторам: размер по степени, цвет по сообществу", fontsize=14)
     ax.set_axis_off()
     colorbar = fig.colorbar(scatter, ax=ax, shrink=0.75, label="непрерывная шкала сообществ по размеру")
     colorbar.set_ticks(list(range(len(community_order))),
@@ -1504,9 +1523,9 @@ CELLS = [
     plt.show()
 
     top_central = sorted(connected, key=lambda node: -repo_degree[node])[:18]
-    fig, ax = plt.subplots(figsize=(9, 5.5))
+    fig, ax = plt.subplots(figsize=(11, 6.2))
     ax.bar([node.split("/")[-1][-10:] for node in top_central], [repo_degree[node] for node in top_central],
-           color=[plt.cm.viridis(community_rank[communities[node]] / max(1, len(community_order) - 1)) for node in top_central])
+           color=[MONO(community_rank[communities[node]] / max(1, len(community_order) - 1)) for node in top_central])
     ax.set_ylabel("взвешенная степень по общим авторам")
     ax.set_xlabel("репозиторий ИТМО (хвост имени)")
     ax.set_title("Самые центральные репозитории, цвет по сообществу")
@@ -1577,12 +1596,13 @@ CELLS = [
         ("число форков", fork_nums, "число обратных цитирований", cite_counts),
     ]
 
-    fig, axes = plt.subplots(2, 2, figsize=(12.5, 9))
+    fig, axes = plt.subplots(2, 2, figsize=(13.5, 9.6))
     for ax, (xname, x, yname, y) in zip(axes.ravel(), pairs):
-        ax.scatter(x, y, alpha=0.6, s=32)
+        mask = density_keep(x) & density_keep(y)
+        ax.scatter(np.asarray(x)[mask], np.asarray(y)[mask], alpha=0.6, s=36, color="seagreen")
         ax.set_xlabel(xname)
         ax.set_ylabel(yname)
-        ax.set_title(f"{xname} и {yname}, rho Спирмена={spearmanr(x, y).statistic:.2f}")
+        ax.set_title(f"{xname} и {yname}, rho Спирмена={spearmanr(x, y).statistic:.2f}, без {int(np.count_nonzero(~mask))} выбросов")
     plt.tight_layout()
     plt.show()
 
@@ -1601,12 +1621,13 @@ CELLS = [
     plt.tight_layout()
     plt.show()
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.4))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8))
     for ax, (name, values) in zip(axes, [("число звёзд", stars), ("число форков", fork_nums), ("число релевантных URL", mention_counts)]):
-        ax.scatter(values, cite_counts, alpha=0.6, s=30)
+        mask = density_keep(values) & density_keep(cite_counts)
+        ax.scatter(np.asarray(values)[mask], np.asarray(cite_counts)[mask], alpha=0.6, s=34, color="seagreen")
         ax.set_xlabel(name)
         ax.set_ylabel("число цитирующих работ")
-        ax.set_title(f"{name} против цитирований")
+        ax.set_title(f"{name} против цитирований, без выбросов по плотности")
     plt.tight_layout()
     plt.show()
     """),
@@ -1628,7 +1649,8 @@ CELLS = [
                 [len(author_ids & github_person_ids), len(author_ids - github_person_ids)])
     axes[1].set_title("Покрытие авторов логином GitHub")
     axes[1].set_ylabel("персон")
-    axes[2].scatter(author_counts, dev_counts, alpha=0.6, s=30)
+    overlap_mask = density_keep(author_counts) & density_keep(dev_counts)
+    axes[2].scatter(np.asarray(author_counts)[overlap_mask], np.asarray(dev_counts)[overlap_mask], alpha=0.6, s=34, color="seagreen")
     limit = max(max(author_counts), max(dev_counts)) + 1
     axes[2].plot([0, limit], [0, limit], linestyle="--", color="grey")
     axes[2].set_xlabel("авторов")
@@ -1642,7 +1664,7 @@ CELLS = [
                       len(authors_by_repo[rid] & developers_by_repo[rid])] for rid in ranked])
 
     fig, axes = plt.subplots(1, 2, figsize=(15, 5.2))
-    image = axes[0].imshow(grid.T, aspect="auto", cmap="viridis")
+    image = axes[0].imshow(grid.T, aspect="auto", cmap=MONO)
     axes[0].set_yticks(range(3), ["авторы", "разработчики", "пересечение"])
     axes[0].set_xlabel("репозиторий ИТМО, сортировка по размеру команды")
     axes[0].set_title("Матрица команда против разработки")
@@ -1705,7 +1727,7 @@ CELLS = [
         grid_dept[top_depts.index(second), top_depts.index(first)] = weight
 
     fig, axes = plt.subplots(1, 2, figsize=(17, 7))
-    image = axes[0].imshow(grid_dept, cmap="magma")
+    image = axes[0].imshow(grid_dept, cmap=MONO)
     axes[0].set_xticks(range(len(top_depts)), [dept_name.get(d, d)[:18] for d in top_depts], rotation=75, ha="right", fontsize=7)
     axes[0].set_yticks(range(len(top_depts)), [dept_name.get(d, d)[:18] for d in top_depts], fontsize=7)
     axes[0].set_title("Соавторство между подразделениями")
@@ -1725,17 +1747,17 @@ CELLS = [
     dept_nodes = top_depts
     dept_edges = {tuple(sorted(pair)): weight for pair, weight in cross_dept.items()}
     dept_positions = force_atlas_2(dept_nodes, dept_edges, n_iter=240, seed=11)
-    fig, ax = plt.subplots(figsize=(11, 11))
+    fig, ax = plt.subplots(figsize=(13.5, 13.5))
     for (first, second), weight in cross_dept.items():
         ax.plot([dept_positions[first][0], dept_positions[second][0]],
                 [dept_positions[first][1], dept_positions[second][1]],
-                color="steelblue", alpha=min(0.85, 0.2 + weight * 0.12), linewidth=0.6 + weight * 0.5)
+                color="steelblue", alpha=min(0.85, 0.2 + weight * 0.12), linewidth=0.8 + weight * 0.7)
     scatter = ax.scatter([dept_positions[dept][0] for dept in dept_nodes],
                          [dept_positions[dept][1] for dept in dept_nodes],
-                         s=[30 + 4 * dept_authors[dept] for dept in dept_nodes],
-                         c=[dept_authors[dept] for dept in dept_nodes], cmap="plasma", edgecolors="black", zorder=3)
+                         s=[48 + 8 * dept_authors[dept] for dept in dept_nodes],
+                         c=[dept_authors[dept] for dept in dept_nodes], cmap=MONO, edgecolors="black", zorder=3)
     for dept in dept_nodes:
-        ax.annotate(dept_name.get(dept, dept)[:24], dept_positions[dept], fontsize=7, alpha=0.9)
+        ax.annotate(dept_name.get(dept, dept)[:24], dept_positions[dept], fontsize=9, alpha=0.9)
     fig.colorbar(scatter, ax=ax, label="авторов", shrink=0.75)
     ax.set_title("Переходы ПО между коллективами: узел подразделение, ребро общий репозиторий")
     ax.set_axis_off()
