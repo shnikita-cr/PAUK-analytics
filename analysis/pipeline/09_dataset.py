@@ -39,7 +39,7 @@ README_PATH = OUT / "analytics_dataset.md"
 CHANGED = frozenset({"derivative", "modified", "contribution"})
 INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})
 AMBIGUOUS_REASON = "ambiguous_url_extraction"
-SNAPSHOT_DATE = date(2026, 11, 20)
+SNAPSHOT_DATE = date(2026, 12, 12)
 
 STAR_FEATURES = (
     "stars_to_year",
@@ -761,9 +761,9 @@ def write_readme(rows: list[dict]) -> None:
         "- `owner_profile_company_present`, `owner_profile_location_present`, `owner_profile_name_present`: факты заполнения полей профиля из `graph_profiles.jsonl`, без самих значений.",
         "- `owner_github_profile_fetched`, `owner_github_repo_count`, `owner_github_email_count`, `owner_github_commit_name_count`, `owner_github_group_count`: факт загрузки профиля и длины его списков из `github_profiles.jsonl`.",
         "- `upstream_github_forks_count`, `upstream_github_pages`, `upstream_github_api_ok`, `upstream_pushed_lag_days`: число форков, число страниц API, успешность запроса и давность последнего push из `forks_by_repo.json`.",
-        "- `repo_is_itmo`, `repo_access_lag_days`, `repo_last_update_lag_days`: признак отбора в граф, давность даты доступа из `created_at` и давность последнего обновления по дате снимка 2026-11-20.",
+        "- `repo_is_itmo`, `repo_access_lag_days`, `repo_last_update_lag_days`: признак отбора в граф, давность даты доступа из `created_at` и давность последнего обновления по дате снимка 2026-12-12.",
         "",
-        "Эти поля повторяются во всех годах репозитория и взяты из локального снимка 2026-11-20.",
+        "Эти поля повторяются во всех годах репозитория и взяты из локального снимка 2026-12-12.",
         "",
         "## Признаки графа до года `year`",
         "",
@@ -792,7 +792,7 @@ def write_readme(rows: list[dict]) -> None:
         "- `fork_owner_bio_present_mean`, `fork_owner_blog_present_mean`, `fork_owner_email_present_mean`, `fork_owner_api_ok_count`: заполненность полей профиля и успешность запроса аккаунта владельца из `fork_owners.json`.",
         "- `fork_first_own_commit_lag_days_mean`, `fork_commit_recency_days_mean`: число дней от создания форка до первого собственного коммита и давность коммитов из `fork_compare.json`.",
         "",
-        "Даты возраста и давности push ограничены датой локального снимка 2026-11-20.",
+        "Даты возраста и давности push ограничены датой локального снимка 2026-12-12.",
         "",
         "## Цели",
         "",
