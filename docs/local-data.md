@@ -45,9 +45,10 @@ Every folder holds `mongo.archive.gz`, `neo4j.dump`, `system.dump` and
 ## 2. Download into tmp/dumps
 
 The loop works the same in Windows Git Bash and on POSIX, with no tools beyond
-`ssh` and `stat`. It prints downloaded bytes and approximate speed every few
-seconds. After a network drop rerun it: each file continues from its last
-downloaded byte.
+`ssh`, `stat` and `awk`. Every 5 seconds it prints a line like
+`  neo4j.dump: 42%, 34.1 MiB of 81.7 MiB, 2.9 MiB/s`: file, percent done,
+downloaded out of the file size, speed in human units. After a network drop
+rerun it: each file continues from its last downloaded byte.
 
 ```bash
 D=tmp/dumps/$ID
@@ -61,10 +62,15 @@ for f in mongo.archive.gz neo4j.dump system.dump manifest.json; do
     while kill -0 "$pid" 2>/dev/null; do
       sleep 5
       now=$(stat -c %s "$D/$f" 2>/dev/null || echo "$have")
-      echo "  $f: $now of $size bytes, $(( (now - have) / 5 )) B/s"
+      awk -v f="$f" -v n="$now" -v t="$size" -v r="$(( (now - have) / 5 ))" '
+        function hum(x,  u, i) { split("B KiB MiB GiB", u, " "); i = 1
+          while (x >= 1024 && i < 4) { x /= 1024; i++ }
+          return sprintf(i == 1 ? "%d %s" : "%.1f %s", x, u[i]) }
+        BEGIN { printf "  %s: %d%%, %s of %s, %s/s\n", f, n * 100 / t, hum(n), hum(t), hum(r) }'
       have=$now
     done
     wait "$pid" || break
+    echo "  $f: done"
   fi
 done
 ```
