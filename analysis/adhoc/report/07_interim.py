@@ -149,7 +149,7 @@ def plot_downstream(rows, path):
     ax.barh(labels, vals, color="#2f8f4e")
     for y, v in enumerate(vals):
         ax.text(v + 0.3, y, str(v), va="center")
-    ax.set_xlabel("сторонних проектов с тем же именем в импортах (сырые совпадения)")
+    ax.set_xlabel("проектов с импортом или декларацией имени (сырые совпадения)")
     fig.savefig(path, dpi=140)
     plt.close(fig)
 
@@ -181,7 +181,7 @@ def downstream_rows() -> list[dict]:
         r = json.loads(rec)
         ext = set()
         for v in r["queries"].values():
-            ext |= {c["repo"] for c in v["downstream"] if not c["same_owner"]}
+            ext |= {c["repo"] for c in v["downstream"]}
         rows.append({"full_name": r["full_name"], "external": len(ext), "repos": sorted(ext)})
     return rows
 
@@ -343,15 +343,16 @@ def main() -> None:
     if ds_rows:
         total_ext = len({r for row in ds_rows for r in row["repos"]})
         L += [
-            "Поиск по коду GitHub ищет сторонние проекты, которые импортируют модули проектов выборки "
-            "или объявляют их в `requirements.txt` и `pyproject.toml`.",
+            "Поиск по коду GitHub ищет проекты, которые импортируют модули проектов выборки "
+            "или объявляют их в `requirements.txt` и `pyproject.toml`. Считаем все находки, включая "
+            "репозитории той же организации или коллег: переиспользование фиксируем по факту работы с кодом.",
             "",
             f"Сырых совпадений имён найдено: {total_ext} проектов. Это верхняя граница, а не факт заимствования: "
             "короткие и частотные имена модулей (S3M, GOLEM, TAGC, EMAC) сталкиваются с чужими проектами "
             "тех же названий. Сколько совпадений настоящие, решает ручная проверка спорных случаев (этап 3.5 плана). "
             "Уникальные имена (warehouseSimulator, talk2data) дают единицы находок, и они правдоподобны.",
             "",
-            "| Проект | Сырых совпадений (другой владелец) |",
+            "| Проект | Сырых совпадений |",
             "|---|---:|",
         ]
         L += [f"| {r['full_name']} | {r['external']} |" for r in sorted(ds_rows, key=lambda x: -x["external"])[:12] if r["external"]]
