@@ -1,6 +1,6 @@
 """Classify forks, judge independence, and build the repository-year panel.
 
-The category and independence verdicts decide what counts as reuse; the panel
+The category and independence labels decide what counts as reuse; the panel
 turns the fork list into one row per repository and year, which the dataset
 and the report both read.
 """
