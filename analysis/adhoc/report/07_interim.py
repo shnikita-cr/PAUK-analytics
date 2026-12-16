@@ -92,25 +92,23 @@ def plot_funnel(steps, path):
 
 
 def plot_forks(forks, path):
-    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.6))
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 3.8))
     cat = Counter(f["category"] for f in forks)
     vals = [cat.get(c, 0) for c in CATS]
     axes[0].bar([CAT_RU[c] for c in CATS], vals, color=["#999", "#e0a52c", "#c53929", "#2f8f4e", "#bbb"])
     axes[0].set_title("что форк делает")
     axes[0].set_ylabel("форков")
-    axes[0].set_xlabel("категория")
-    axes[0].tick_params(axis="x", rotation=30)
     for y, v in enumerate(vals):
         axes[0].text(y, v, str(v), ha="center", va="bottom")
+    plt.setp(axes[0].get_xticklabels(), rotation=35, ha="right", rotation_mode="anchor")
     ind = Counter(f["independence"] for f in forks)
     vals = [ind.get(c, 0) for c in INDS]
     axes[1].bar([IND_RU[c] for c in INDS], vals, color="#2f6f9f")
     axes[1].set_title("чей это аккаунт")
     axes[1].set_ylabel("форков")
-    axes[1].set_xlabel("владелец форка")
-    axes[1].tick_params(axis="x", rotation=30)
     for y, v in enumerate(vals):
         axes[1].text(y, v, str(v), ha="center", va="bottom")
+    plt.setp(axes[1].get_xticklabels(), rotation=35, ha="right", rotation_mode="anchor")
     years = sorted({f["fork_year"] for f in forks if f.get("fork_year")})
     by_year = Counter(f["fork_year"] for f in forks if f.get("fork_year"))
     changed = Counter(
@@ -159,10 +157,10 @@ def plot_downstream(rows, path):
 def plot_teams(strength, h_lists, name_of, path):
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
     hs = [r[2] for r in strength]
-    axes[0].hist(hs, bins=max(6, len(set(hs)) // 3), color="#2f6f9f")
+    axes[0].hist(hs, bins=[0, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 250], color="#2f6f9f")
     axes[0].set_xlabel("самый сильный h_index в команде репозитория")
     axes[0].set_ylabel("репозиториев")
-    axes[0].set_title(f"все репозитории, медиана {statistics.median(hs):.0f}")
+    axes[0].set_title(f"{len(strength)} репозиториев ИТМО, медиана {statistics.median(hs):.0f}")
     top = sorted(strength, key=lambda r: -r[2])[:12][::-1]
     axes[1].boxplot(
         [h_lists[r[0]] for r in top],
@@ -225,6 +223,13 @@ def main() -> None:
         if hs:
             strength.append((repo_id, len(team[repo_id]), max(hs), round(statistics.median(hs), 1)))
             h_lists[repo_id] = hs
+    strong = {
+        row["id"] for row in json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
+        if row["is_itmo"] and {"org_catalog", "itmo_in_login", "profile_itmo"} & set(row.get("itmo_sources") or [])
+    }
+    n_team = len(strength)
+    strength = [r for r in strength if r[0] in strong]
+    n_strong = len(strength)
 
     name_of = {}
     for row in load_lines("graph_repositories.jsonl"):
@@ -354,7 +359,10 @@ def main() -> None:
         "h_index автора: у него есть h статей, каждая процитирована не реже h раз. Для каждого репозитория "
         "смотрим авторов связанных публикаций и берём самый сильный h_index в команде.",
         "",
-        f"Реализующих связей: {len(team)}, из них хотя бы один автор с известным h_index: {len(strength)}.",
+        f"Показаны только репозитории с подтверждённой принадлежностью ИТМО: владелец значится в каталоге "
+        f"организаций, носит имя ИТМО в логине или указывает ИТМО в профиле. Это {n_strong} репозиториев из "
+        f"{n_team}, где вообще есть авторы с известным h_index; остальные привязаны к ИТМО лишь личным аккаунтом "
+        "автора, и в этом разделе они не участвуют.",
         "",
         "| Репозиторий | Авторы в команде | Максимальный h_index | Медианный h_index |",
         "|---|---:|---:|---:|",
