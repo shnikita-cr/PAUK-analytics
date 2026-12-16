@@ -16,12 +16,12 @@ OUT = Path(__file__).resolve().parents[3] / "data" / "out"
 
 forks = json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8"))
 panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))
-population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
-forks = [row for row in forks if row["repo_id"] in population]
+selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
+forks = [row for row in forks if row["repo_id"] in selection]
 repos = {
     row["repo_id"]: row
     for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8"))
-    if row["repo_id"] in population
+    if row["repo_id"] in selection
 }
 INDEPENDENT = {"external", "itmo_other_team", "unknown"}
 

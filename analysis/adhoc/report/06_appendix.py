@@ -1,6 +1,6 @@
 """Appendix lists for every funnel stage of the report.
 
-Reads the extracted JSONL, `data/repo_ownership.json` and `out/population.json`
+Reads the extracted JSONL, `data/repo_ownership.json` and `out/selection.json`
 and writes `out/appendix.md`: the corpus selection over `IMPLEMENTS` and the
 mention search over `MENTIONS_LINK`. Deterministic, so every repository kept
 or dropped in the report can be traced back to a name.
@@ -37,7 +37,7 @@ def main() -> None:
     ownership = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
     by_id = {row["id"]: row for row in ownership}
     mongo_repos = {row["id"]: row for row in load("repositories")}
-    population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
 
     def label_of(row: dict) -> str:
         return f"{row['owner']}/{row['name']}"
@@ -45,12 +45,12 @@ def main() -> None:
     selected = {row["id"] for row in ownership if row["is_itmo"]}
     without_forks = {i for i in selected if not (mongo_repos.get(i) or {}).get("is_fork")}
     fork_excluded = sorted(selected - without_forks, key=lambda i: label_of(by_id[i]))
-    owner_excluded = sorted(without_forks - population, key=lambda i: label_of(by_id[i]))
+    owner_excluded = sorted(without_forks - selection, key=lambda i: label_of(by_id[i]))
 
     lines = [
         "# Приложение: списки этапов воронки\n",
         "Снимок 2026-11-20. Источник: `data/*.jsonl` (выгрузка `01_extract.py`), "
-        "`data/repo_ownership.json`, `out/population.json`; сборка: `report/06_appendix.py`.\n",
+        "`data/repo_ownership.json`, `out/selection.json`; сборка: `report/06_appendix.py`.\n",
         "## Отбор корпуса (`IMPLEMENTS`)\n",
         "Репозитории, реализующие публикации ИТМО (`IMPLEMENTS`), и их отсев.\n",
         "| Этап | Репозиториев |",
@@ -58,11 +58,11 @@ def main() -> None:
         f"| Репозитории с `IMPLEMENTS` | {len(ownership)} |",
         f"| Принадлежат ИТМО по правилу | {len(selected)} |",
         f"| Минус репозитории-форки | {len(without_forks)} |",
-        f"| Минус владельцы вне авторов и организаций | {len(population)} |",
+        f"| Минус владельцы вне авторов и организаций | {len(selection)} |",
         "",
-        f"### Итоговая выборка, {len(population)} репозиториев\n",
+        f"### Итоговая выборка, {len(selection)} репозиториев\n",
     ]
-    for repo_id in sorted(population, key=lambda i: label_of(by_id[i])):
+    for repo_id in sorted(selection, key=lambda i: label_of(by_id[i])):
         row = by_id.get(repo_id) or {}
         lines.append(f"- {label_of(row)}: `IMPLEMENTS` {row.get('implements_count', '')}")
     lines += ["", f"### Исключены как репозитории-форки, {len(fork_excluded)}\n"]
@@ -132,7 +132,7 @@ def main() -> None:
     path = OUT / "appendix.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     print(f"appendix -> {path} ({len(lines)} lines)")
-    print(f"  IMPLEMENTS: {len(ownership)} -> ITMO {len(selected)} -> no forks {len(without_forks)} -> selected {len(population)}")
+    print(f"  IMPLEMENTS: {len(ownership)} -> ITMO {len(selected)} -> no forks {len(without_forks)} -> selected {len(selection)}")
 
 
 if __name__ == "__main__":

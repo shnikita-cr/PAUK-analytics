@@ -1,6 +1,6 @@
 """Cross-way reuse table for RQ2: forks, implements, mentions, citations.
 
-One row per (repository, consumer publication) with a flag for the way that
+One row per (repository, reusing publication) with a flag for the way that
 found it, plus a repository-level overlap matrix printed to the console.
 Reverse citations count as a confirmation of scientific application, never of code
 use: a paper citing the source publication may not have run the program.
@@ -28,7 +28,7 @@ def load_lines(name: str) -> list[dict]:
 
 
 def main() -> None:
-    population = set(load_json("population.json")["repo_ids"])
+    selection = set(load_json("selection.json")["repo_ids"])
     forks = load_json("forks_classified.json")
     implements = load_lines("implements.jsonl")
     mentions = load_lines("mentions.jsonl")
@@ -37,37 +37,37 @@ def main() -> None:
     if not cited:
         print("warning: no openalex_cited_by.jsonl yet, citation column will be empty")
 
-    consumers: dict[tuple[str, str], dict[str, bool]] = defaultdict(
+    reuse_pairs: dict[tuple[str, str], dict[str, bool]] = defaultdict(
         lambda: {"changed_forks": False, "implements": False, "mentions": False, "cites": False, "cites_in_graph": False}
     )
     for row in implements:
-        if row["repo_id"] in population:
-            consumers[(row["repo_id"], row["publication_id"])]["implements"] = True
+        if row["repo_id"] in selection:
+            reuse_pairs[(row["repo_id"], row["publication_id"])]["implements"] = True
     for row in mentions:
-        if row["target_label"] == "Repository" and row["target_id"] in population and row.get("is_relevant"):
-            consumers[(row["target_id"], row["publication_id"])]["mentions"] = True
+        if row["target_label"] == "Repository" and row["target_id"] in selection and row.get("is_relevant"):
+            reuse_pairs[(row["target_id"], row["publication_id"])]["mentions"] = True
     for row in cited:
         for repo_id in row["source_repos"]:
-            if repo_id in population:
-                flags = consumers[(repo_id, row["citing_id"])]
+            if repo_id in selection:
+                flags = reuse_pairs[(repo_id, row["citing_id"])]
                 flags["cites"] = True
                 flags["cites_in_graph"] = bool(row["in_graph"])
 
     repos: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
-    for (repo_id, pub_id), flags in consumers.items():
+    for (repo_id, pub_id), flags in reuse_pairs.items():
         for way, hit in flags.items():
             if hit:
                 repos[repo_id][way].add(pub_id)
     for row in forks:
-        if row["repo_id"] in population and row.get("is_modified"):
+        if row["repo_id"] in selection and row.get("is_modified"):
             repos[row["repo_id"]]["changed_forks"].add(row["fork_owner"])
 
     WAYS = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
-    with (OUT / "reuse_consumers.csv").open("w", encoding="utf-8", newline="") as handle:
+    with (OUT / "reuse_matrix.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["repo_id", "consumer_id", *WAYS])
-        for (repo_id, consumer), flags in sorted(consumers.items()):
-            writer.writerow([repo_id, consumer, *(int(flags[c]) for c in WAYS)])
+        writer.writerow(["repo_id", "publication_id", *WAYS])
+        for (repo_id, pub_id), flags in sorted(reuse_pairs.items()):
+            writer.writerow([repo_id, pub_id, *(int(flags[c]) for c in WAYS)])
 
     overlap = {a: {b: 0 for b in WAYS} for a in WAYS}
     for repo_flags in repos.values():
@@ -76,7 +76,7 @@ def main() -> None:
             for b in present:
                 overlap[a][b] += 1
 
-    print("consumer rows:", len(consumers), "| repositories with any confirmation:", len(repos))
+    print("reuse pairs:", len(reuse_pairs), "| repositories with any confirmation:", len(repos))
     print("\nrepos per way:")
     for c in WAYS:
         print(f"  {c}: {sum(1 for r in repos.values() if r.get(c))}")

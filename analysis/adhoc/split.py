@@ -13,8 +13,8 @@ from statistics import median
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = Path(__file__).resolve().parents[2] / "data" / "out"
 
-population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
-forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in population]
+selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
+forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in selection]
 ownership = {row["id"]: row for row in json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))}
 mongo = {row["id"]: row for row in (json.loads(line) for line in (DATA / "repositories.jsonl").open(encoding="utf-8"))}
 graph = {row["id"]: row for row in (json.loads(line) for line in (DATA / "graph_repositories.jsonl").open(encoding="utf-8"))}
@@ -39,7 +39,7 @@ def stats(ids, field):
 
 groups = {
     "с изменениями": changed,
-    "без изменений": population - changed,
+    "без изменений": selection - changed,
 }
 fields = ["stars_num", "forks_num", "created_at"]
 lines = []
