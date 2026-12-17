@@ -27,6 +27,19 @@ for var in PAUK_DUMP_SSH PAUK_DUMP_DIR MONGO_DB NEO4J_PASSWORD; do
   fi
 done
 
+LOCK=tmp/.refresh.lock
+mkdir -p tmp
+if ! mkdir "$LOCK" 2>/dev/null; then
+  lpid=$(cat "$LOCK/pid" 2>/dev/null || echo)
+  if [ -n "$lpid" ] && kill -0 "$lpid" 2>/dev/null; then
+    echo "another refresh runs as pid $lpid; wait for it or remove $LOCK" >&2
+    exit 1
+  fi
+  echo "taking over a stale lock from pid ${lpid:-unknown}"
+fi
+echo $$ > "$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
+
 FILES="mongo.archive.gz neo4j.dump system.dump manifest.json"
 INTERVAL=${PAUK_PROGRESS_INTERVAL:-5}
 ID=${ID:-}
@@ -56,26 +69,7 @@ resume_dump() {
   [ -n "$D" ] || { echo "no dump under tmp/dumps to resume" >&2; exit 1; }
   D=${D%/}
   ID=${D#tmp/dumps/}
-  echo "  resuming $ID"
-  # A broken tail can pass the size check after an odd drop, so delete files
-  # whose sha256 differs from the manifest; the download step refetches them.
-  uv run python - "$D" <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-
-d = Path(sys.argv[1])
-try:
-    files = json.loads((d / "manifest.json").read_text(encoding="utf-8"))["files"]
-except Exception:
-    sys.exit(0)  # half manifest: download_dump resumes by size instead
-for name, want in files.items():
-    f = d / name
-    if len(want) != 64 or not f.is_file():
-        continue
-    if hashlib.sha256(f.read_bytes()).hexdigest() != want:
-        f.unlink()
-        print(f"  removed bad {name}")
-PY
+  echo "  resuming $ID, sha256 mismatches will refetch on their own"
 }
 
 pick_dump() {
@@ -96,43 +90,65 @@ download_dump() {
   echo "step 2: download into $D"
   pause
   mkdir -p "$D"
-  for f in $FILES; do
-    size=$(ssh "$PAUK_DUMP_SSH" "sudo -n stat -c %s $PAUK_DUMP_DIR/$ID/$f")
-    have=$(stat -c %s "$D/$f" 2>/dev/null || echo 0)
-    if [ "$have" -lt "$size" ]; then
-      [ "$have" -gt 0 ] && echo "  $f: resuming from $have bytes"
-      ssh "$PAUK_DUMP_SSH" "sudo -n tail -c +$((have + 1)) $PAUK_DUMP_DIR/$ID/$f" >>"$D/$f" &
-      pid=$!
-      while kill -0 "$pid" 2>/dev/null; do
-        sleep "$INTERVAL"
-        now=$(stat -c %s "$D/$f" 2>/dev/null || echo "$have")
-        progress "$f" "$now" "$size" "$(( (now - have) / INTERVAL ))"
-        have=$now
-      done
-      wait "$pid" || { echo "  $f: transfer failed, rerun to resume" >&2; exit 1; }
-      have=$(stat -c %s "$D/$f")
-      [ "$have" -eq "$size" ] || { echo "  $f: got $have of $size bytes, rerun to resume" >&2; exit 1; }
-    fi
-    echo "  $f: complete"
-  done
-  echo "step 2b: sha256 against manifest.json"
-  uv run python - "$D" <<'PY'
+  local f size have now attempt=1 pid
+  while :; do
+    for f in $FILES; do
+      size=$(ssh "$PAUK_DUMP_SSH" "sudo -n stat -c %s $PAUK_DUMP_DIR/$ID/$f" 2>/dev/null) || {
+        echo "  $f: not readable on the server" >&2; exit 1; }
+      have=$(stat -c %s "$D/$f" 2>/dev/null || echo 0)
+      if [ "$have" -gt "$size" ]; then
+        echo "  $f: local copy is $have bytes, server has $size, refetching"
+        rm -f "$D/$f"; have=0
+      fi
+      if [ "$have" -lt "$size" ]; then
+        [ "$have" -gt 0 ] && echo "  $f: resuming from $have bytes"
+        ssh "$PAUK_DUMP_SSH" "sudo -n tail -c +$((have + 1)) $PAUK_DUMP_DIR/$ID/$f" >>"$D/$f" &
+        pid=$!
+        while kill -0 "$pid" 2>/dev/null; do
+          sleep "$INTERVAL"
+          now=$(stat -c %s "$D/$f" 2>/dev/null || echo "$have")
+          progress "$f" "$now" "$size" "$(( (now - have) / INTERVAL ))"
+          have=$now
+        done
+        wait "$pid" || { echo "  $f: transfer failed, rerun with resume" >&2; exit 1; }
+        have=$(stat -c %s "$D/$f")
+        if [ "$have" -ne "$size" ]; then
+          rm -f "$D/$f"
+          echo "  $f: got $have of $size bytes, refetching on the next pass"
+        fi
+      fi
+      echo "  $f: complete"
+    done
+    if uv run python - "$D" <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 
 d = Path(sys.argv[1])
-files = json.loads((d / "manifest.json").read_text(encoding="utf-8"))["files"]
+try:
+    files = json.loads((d / "manifest.json").read_text(encoding="utf-8"))["files"]
+except Exception:
+    sys.exit(1)  # unreadable manifest: retry the pass
 bad = []
 for name, want in files.items():
-    if len(want) != 64:  # server left a placeholder, nothing to compare
-        continue
-    got = hashlib.sha256((d / name).read_bytes()).hexdigest()
-    print(f"  {'ok ' if got == want else 'BAD'} {name}")
-    if got != want:
+    f = d / name
+    if not f.is_file():
         bad.append(name)
-if bad:
-    sys.exit("checksum mismatch for " + ", ".join(bad) + ": delete those files, rerun")
+        continue
+    if len(want) == 64 and hashlib.sha256(f.read_bytes()).hexdigest() != want:
+        f.unlink()
+        bad.append(name)
+for name in bad:
+    print(f"  bad: {name}")
+sys.exit(1 if bad else 0)
 PY
+    then echo "  all sha256 match manifest.json"; break; fi
+    attempt=$(( attempt + 1 ))
+    if [ "$attempt" -gt 3 ]; then
+      echo "files stay wrong after 3 passes, check the network and the server" >&2
+      exit 1
+    fi
+    echo "pass $attempt: refetching the files that failed sha256"
+  done
 }
 
 load_mongo() {
