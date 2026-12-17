@@ -50,6 +50,20 @@ Several studies may live here, each with its own scripts and data.
   columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is
   counted once.
 
+## Figures
+
+- Charts use linear axes. A logarithmic scale appears only when the user asks for
+  it, and the axis label then names the scale.
+- A heavy tail is handled by clipping the axis at a stated percentile, never by
+  changing the scale. State the clip in the title or the axis label, and show the
+  unclipped version next to the clipped one, so both are visible.
+- Put the unit of count on the axis and a number next to every bar or group. Keep
+  the labels and numbers inside the canvas: headroom on the value axis, a figure
+  height that grows with the number of categories.
+- Fill-rate charts follow the exploration notebooks: percent on the axis and on
+  every bar, a solid bar for a required field and a faded bar for an optional one,
+  with a legend.
+
 ## Layout
 
 - `analysis/pipeline/`: the reproducible build of the dataset; `analysis/adhoc/`:
