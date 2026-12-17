@@ -39,18 +39,22 @@ volume paths; export it yourself for manual `docker` commands.
 - `confirm`: prints the dump folders, lets you type any id (empty = freshest),
   then asks before every step. Answering `n` stops the script there; a later
   `resume` continues.
-- `resume`: takes the newest folder in `tmp/dumps`, deletes the files whose
-  sha256 differs from `manifest.json`, and runs the remaining steps. Use it
-  when a previous run died mid-way, including from a network drop.
+- `resume`: takes the newest folder in `tmp/dumps` and runs the remaining
+  steps. The download repairs what a broken run left behind (see step 2), so
+  after a network drop or a killed run this is the mode to reach for.
 
 ## What each step does
 
 1. Pick: the working `ID` is the newest dump folder by modification time,
    unless `confirm` was given another id.
-2. Download: per file the script compares the local size with the server one,
-   streams the missing tail with `sudo -n tail -c +N` and prints lines like
-   `  neo4j.dump: 42%, 34.1 MiB of 81.7 MiB, 2.9 MiB/s`. When all files are
-   complete it checks every sha256 against `manifest.json`. Dump files are
+2. Download: a lock `tmp/.refresh.lock` refuses a second concurrent run, so
+   two processes cannot append to one file at once. Per file the script
+   compares the local size with the server one, streams the missing tail with
+   `sudo -n tail -c +N` and prints lines like
+   `  neo4j.dump: 42%, 34.1 MiB of 208.0 MiB, 2.9 MiB/s`. A local file longer
+   than the server copy is refetched from zero. When all files are complete it
+   checks every sha256 against `manifest.json`; files that fail are deleted
+   and refetched inside the same run, up to three passes. Dump files are
    written once and never edited, so appending is safe.
 3. Mongo: `mongorestore --archive --gzip --drop` replaces the collections.
 4. Neo4j: the container stops, `neo4j-admin database load` runs from a
