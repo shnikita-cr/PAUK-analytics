@@ -327,7 +327,7 @@ def bar_counts(df, key, value, title, top=12):
 
 
 def coverage(df, columns, title):
-    requirements = pd.read_csv(DATA / "FieldRequirements.csv")
+    requirements = pd.read_parquet(DATA / table_filename("FieldRequirements"))
     label = next((s for s in sorted(requirements.label.unique(), key=len, reverse=True) if s in title), None)
     if label is None:
         raise ValueError("Neo4j label must occur in chart title")
