@@ -1,12 +1,14 @@
-"""Look for pull requests opened from each fork back into its upstream.
+"""Collect every pull request opened into each upstream repository.
 
-A merged pull request is the strongest evidence of reuse: the upstream authors
-accepted the fork's code themselves.
+Grouping the upstream history by head owner finds contributions from all forks,
+including those with no local commits. One paginated pass per upstream replaces
+a separate filtered lookup per fork.
 """
 
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from pathlib import Path
 
 import gh  # noqa: E402
@@ -14,26 +16,34 @@ import gh  # noqa: E402
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
+def head_owner(item: dict) -> str | None:
+    head = item.get("head") or {}
+    repo = head.get("repo") or {}
+    login = (repo.get("owner") or {}).get("login")
+    if login:
+        return login
+    label = head.get("label") or ""
+    return label.split(":", 1)[0] if ":" in label else None
+
+
 def main() -> None:
     rows = json.loads((DATA / "fork_compare.json").read_text(encoding="utf-8"))
-    results = []
-    for index, row in enumerate(rows, start=1):
-        if (row.get("ahead_by") or 0) <= 0:
-            continue
-        owner = row["upstream_owner"]
-        repo = row["upstream"].split("/", 1)[1]
-        head = f"{row['fork_owner']}:{row['fork_branch'] or 'main'}"
-        key = f"pulls__{row['fork_owner']}__{repo}".lower()
+    forks_by_upstream: dict[str, dict[str, str]] = defaultdict(dict)
+    for row in rows:
+        forks_by_upstream[row["upstream"]][row["fork_owner"]] = row["fork_name"]
 
-        def fetch(owner=owner, repo=repo, head=head):
-            status, payload = gh.get(
-                f"{gh.API}/repos/{owner}/{repo}/pulls",
-                params={"state": "all", "head": head, "per_page": 100},
+    results = []
+    for index, (upstream, fork_names) in enumerate(sorted(forks_by_upstream.items()), start=1):
+        owner, repo = upstream.split("/", 1)
+        key = f"upstream_pulls__{owner}__{repo}".lower()
+
+        def fetch(owner=owner, repo=repo):
+            pulls, pages = gh.paged(
+                f"{gh.API}/repos/{owner}/{repo}/pulls", {"state": "all"}, limit=30
             )
-            if status != 200 or not isinstance(payload, list):
-                return {"status": status, "pulls": []}
             return {
-                "status": status,
+                "status": 200 if pulls else 404,
+                "pages": pages,
                 "pulls": [
                     {
                         "number": item.get("number"),
@@ -42,17 +52,35 @@ def main() -> None:
                         "created_at": item.get("created_at"),
                         "title": item.get("title"),
                         "url": item.get("html_url"),
+                        "head_owner": head_owner(item),
                     }
-                    for item in payload
+                    for item in pulls
                 ],
             }
 
         record = gh.cached(key, fetch)
-        results.append({**{k: row[k] for k in ("upstream", "fork_owner", "fork_name")}, **record})
-        print(f"[{index}/{len(rows)}] {row['fork_owner']}: {len(record['pulls'])} PR", flush=True)
+        grouped: dict[str, list[dict]] = defaultdict(list)
+        for pull in record["pulls"]:
+            if pull["head_owner"] in fork_names:
+                grouped[pull["head_owner"]].append(pull)
+        for fork_owner, fork_name in sorted(fork_names.items()):
+            results.append({
+                "upstream": upstream,
+                "fork_owner": fork_owner,
+                "fork_name": fork_name,
+                "status": record["status"],
+                "pages": record["pages"],
+                "pulls": grouped.get(fork_owner, []),
+            })
+        print(
+            f"[{index}/{len(forks_by_upstream)}] {upstream}: "
+            f"{len(record['pulls'])} PR, pages={record['pages']}",
+            flush=True,
+        )
 
     (DATA / "fork_pulls.json").write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
-    print(f"fork rows with PR lookup: {len(results)}")
+    with_prs = sum(1 for row in results if row["pulls"])
+    print(f"upstreams: {len(results)} fork rows, {with_prs} with pull requests")
 
 
 if __name__ == "__main__":

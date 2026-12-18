@@ -1,6 +1,6 @@
 """Classify forks, judge independence, and build the repository-year panel.
 
-The category and independence verdicts decide what counts as reuse; the panel
+The category and independence labels decide what counts as reuse; the panel
 turns the fork list into one row per repository and year, which the dataset
 and the report both read.
 """
@@ -34,6 +34,7 @@ NON_ITMO_ORG = re.compile(
     r"(university|universit|institute|inc\.?|ltd|llc|gmbh|corp|laboratory|lab\b|college|school)",
     re.IGNORECASE,
 )
+INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})
 NON_FUNCTIONAL = re.compile(
     r"(^|/)(examples?|experiments?|cases?|tutorials?|docs?|tests?|test|benchmarks?|notebooks?)(/|$)",
     re.IGNORECASE,
@@ -79,7 +80,8 @@ def main() -> None:
     pulls = {(row["upstream"], row["fork_owner"]): row for row in load_json("fork_pulls.json")}
     owners = {(row["login"] or "").casefold(): row for row in load_json("fork_owners.json")}
     mongo_repos = {row["id"]: row for row in load_lines("repositories")}
-    itmo_repos = {row["id"]: row for row in load_json("repo_ownership.json") if row["is_itmo"]}
+    ownership = load_json("repo_ownership.json")
+    itmo_repos = {row["id"]: row for row in ownership if row["is_itmo"]}
     pauk_logins = {row["github"].casefold() for row in load_lines("graph_persons_github") if row.get("github")}
     orgs = {
         item["login"].casefold()
@@ -103,17 +105,21 @@ def main() -> None:
             upstream_authors[repo_id] |= authored_by_pub.get(pub_id, set())
 
     # A repository counts as ITMO's own scientific code when it is not itself a
-    # fork and its owner is either an ITMO organization or an author of a
-    # publication that implements it. A bare Person.github match is weaker: a
-    # cited third-party tool can belong to someone who merely co-authored a paper.
+    # fork and repo_ownership marks its owner as ITMO by any of the collected
+    # means. The strength of the owner mark is recorded per repository in
+    # selection.json so that strict and broad samples stay comparable (RQ6).
+    def owner_basis(repo_id: str) -> str:
+        repo = itmo_repos[repo_id]
+        if "org_catalog" in repo["itmo_sources"]:
+            return "org_catalog"
+        if repo["owner"] in upstream_authors.get(repo_id, set()):
+            return "paper_author"
+        return "login_or_profile"
+
     itmo_repos = {
         repo_id: repo
         for repo_id, repo in itmo_repos.items()
         if not (mongo_repos.get(repo_id) or {}).get("is_fork")
-        and (
-            "org_catalog" in repo["itmo_sources"]
-            or repo["owner"] in upstream_authors.get(repo_id, set())
-        )
     }
 
     forks = []
@@ -139,6 +145,30 @@ def main() -> None:
         pull_items = pull.get("pulls") or []
         merged = [p for p in pull_items if p.get("merged_at")]
         open_pr = [p for p in pull_items if p.get("state") == "open"]
+
+        first_commit = min((c.get("date") for c in own_commits if c.get("date")), default=None)
+        created_year = year_of(row.get("fork_created_at"))
+        own_commit_year = year_of(first_commit)
+        pr_created_years = {year_of(p.get("created_at")) for p in pull_items} - {None}
+        pr_merged_years = {year_of(p.get("merged_at")) for p in merged} - {None}
+        pr_created_year = min(pr_created_years) if pr_created_years else None
+        pr_merged_year = min(pr_merged_years) if pr_merged_years else None
+        flags = {
+            "has_own_commits": bool(own_commits),
+            "is_modified": bool(own_commits or functional),
+            "is_derivative": bool(functional and functional_additions >= 20),
+            "has_pr": bool(pull_items),
+            "is_pr_merged": bool(merged),
+        }
+        change_year = None
+        change_year_source = None
+        if flags["is_modified"]:
+            change_year = own_commit_year or created_year
+            change_year_source = "own_commit" if own_commit_year else "fork_created"
+        event_year = min(
+            (year for year in (created_year, own_commit_year, pr_created_year, pr_merged_year) if year is not None),
+            default=None,
+        )
 
         if status != 200:
             category, reason = "unknown", f"сравнение недоступно, HTTP {status}"
@@ -191,7 +221,6 @@ def main() -> None:
             independence = "unknown"
             ind_reason = "сведений о принадлежности владельца нет"
 
-        first_commit = min((c.get("date") for c in own_commits if c.get("date")), default=None)
         forks.append({
             "repo_id": repo_id,
             "upstream": row["upstream"],
@@ -201,7 +230,15 @@ def main() -> None:
             "fork_url": f"https://github.com/{row['fork_owner']}/{(row.get('fork_name') or '').split('/')[-1]}",
             "fork_created_at": row.get("fork_created_at"),
             "fork_pushed_at": row.get("fork_pushed_at"),
-            "fork_year": year_of(row.get("fork_created_at")),
+            "fork_year": created_year,
+            "fork_created_year": created_year,
+            "own_commit_year": own_commit_year,
+            "pr_created_year": pr_created_year,
+            "pr_merged_year": pr_merged_year,
+            "change_year": change_year,
+            "change_year_source": change_year_source,
+            "event_year": event_year,
+            **flags,
             "status": status,
             "ahead_by": ahead,
             "behind_by": row.get("behind_by"),
@@ -222,11 +259,18 @@ def main() -> None:
             "is_bot": is_bot,
         })
 
-    (OUT / "population.json").write_text(
-        json.dumps({"repo_ids": sorted(itmo_repos)}, ensure_ascii=False), encoding="utf-8"
+    (OUT / "selection.json").write_text(
+        json.dumps(
+            {
+                "repo_ids": sorted(itmo_repos),
+                "owner_basis": {repo_id: owner_basis(repo_id) for repo_id in itmo_repos},
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
     )
     (OUT / "forks_classified.json").write_text(json.dumps(forks, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"population repositories: {len(itmo_repos)}")
+    print(f"selection repositories: {len(itmo_repos)}")
     print(f"forks: {len(forks)}")
     print("categories:", dict(Counter(f["category"] for f in forks)))
     print("independence:", dict(Counter(f["independence"] for f in forks)))
@@ -234,31 +278,67 @@ def main() -> None:
     print(f"derivative: {len(deriv)}")
     print("derivative independence:", dict(Counter(f["independence"] for f in deriv)))
 
+    funnel = []
+    for repo_id in repos:
+        if repo_id in itmo_repos:
+            reason = "included"
+        elif (mongo_repos.get(repo_id) or {}).get("is_fork"):
+            reason = "upstream is a fork"
+        else:
+            reason = "not in the ITMO ownership list"
+        funnel.append({"repo_id": repo_id, "included": reason == "included", "reason": reason})
+    for repo_id in sorted(set(itmo_repos) - set(repos)):
+        funnel.append({"repo_id": repo_id, "included": False, "reason": "no fork list"})
     panel = []
     for repo_id, repo in itmo_repos.items():
-        created = year_of((repos.get(repo_id) or {}).get("created_at")) or 2020
-        rows = [f for f in forks if f["repo_id"] == repo_id and f["fork_year"]]
+        created = year_of((repos.get(repo_id) or {}).get("created_at"))
+        created_status = "github_api"
+        if created is None:
+            created = year_of(repo.get("created_at"))
+            created_status = "pauk_dump" if created is not None else None
+        repo_forks = [f for f in forks if f["repo_id"] == repo_id]
+        if created is None:
+            observed = [f["event_year"] for f in repo_forks if f["event_year"] is not None]
+            if observed:
+                created = min(observed)
+                created_status = "first_event"
+        if created is None:
+            funnel.append({"repo_id": repo_id, "included": False, "reason": "unknown creation date"})
+            continue
         for year in range(created, 2027):
-            in_year = [f for f in rows if f["fork_year"] == year]
-            derivatives = [f for f in in_year if f["category"] == "derivative"]
-            independent = [
-                f for f in derivatives if f["independence"] in ("external", "itmo_other_team", "unknown")
+            in_year = [f for f in repo_forks if f["fork_created_year"] == year]
+            changed = [
+                f for f in repo_forks
+                if (f["is_modified"] and f["change_year"] == year)
+                or (f["has_pr"] and f["pr_created_year"] == year)
             ]
-            next_year = [
-                f for f in rows if f["fork_year"] == year + 1 and f["category"] == "derivative"
-            ]
+            derivatives = [f for f in changed if f["is_derivative"]]
+            independent = [f for f in derivatives if f["independence"] in INDEPENDENT]
+            contributions = [f for f in repo_forks if f["has_pr"] and f["pr_created_year"] == year + 1]
+            merged = [f for f in repo_forks if f["is_pr_merged"] and f["pr_merged_year"] == year + 1]
             panel.append({
                 "repo_id": repo_id,
                 "repo": f"{repo['owner']}/{repo['name']}",
                 "year": year,
                 "created": year == created,
+                "created_year_status": created_status,
                 "forks": len(in_year),
-                "changed_forks": sum(1 for f in in_year if f["category"] in ("derivative", "modified", "contribution")),
+                "changed_forks": len(changed),
                 "derivative_forks": len(derivatives),
                 "independent_derivative_forks": len(independent),
-                "target_next_year": 1 if next_year else 0,
+                "target_next_year": int(any(
+                    f["is_derivative"] and f["change_year"] == year + 1 for f in repo_forks
+                )),
+                "target_any_changed_next_year": int(any(
+                    (f["is_modified"] and f["change_year"] == year + 1)
+                    or (f["has_pr"] and f["pr_created_year"] == year + 1)
+                    for f in repo_forks
+                )),
+                "target_contribution_next_year": int(bool(contributions)),
+                "target_pr_merged_next_year": int(bool(merged)),
             })
     (OUT / "panel.json").write_text(json.dumps(panel, ensure_ascii=False, indent=1), encoding="utf-8")
+    (OUT / "selection-funnel.json").write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")
     positives = [p for p in panel if p["target_next_year"] == 1]
     print(f"panel rows: {len(panel)}; positive rows: {len(positives)}; repos with a positive year: {len({p['repo_id'] for p in positives})}")
 

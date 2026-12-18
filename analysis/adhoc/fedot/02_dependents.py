@@ -1,8 +1,9 @@
-"""Check the named FEDOT-derived repositories on GitHub: fork status and imports.
+"""Where the named FEDOT-derived repositories sit on GitHub.
 
-The graph does not always record whether a repository is a fork or imports
-FEDOT, so this live check fills that gap and writes the answer to
-`out/fedot_family_github.json`.
+The REST endpoint `/dependency-graph/dependents` is gone: on 2026-12-17 it
+answers 404 for `requests/requests` too, so the dependents part writes nothing
+anymore and the family check below stays the useful part. Imports of FEDOT are
+covered for the whole selection by `analysis/adhoc/imports_deps/02_downstream.py`.
 """
 
 from __future__ import annotations

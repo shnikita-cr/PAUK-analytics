@@ -11,8 +11,8 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[3] / "data"
 OUT = Path(__file__).resolve().parents[3] / "data" / "out"
-population = set(json.loads((OUT / "population.json").read_text(encoding="utf-8"))["repo_ids"])
-forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in population]
+selection = set(json.loads((OUT / "selection.json").read_text(encoding="utf-8"))["repo_ids"])
+forks = [f for f in json.loads((OUT / "forks_classified.json").read_text(encoding="utf-8")) if f["repo_id"] in selection]
 
 print("--- unavailable (404) ---")
 for f in [f for f in forks if f["status"] == 404][:5]:

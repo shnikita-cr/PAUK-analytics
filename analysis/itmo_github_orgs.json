@@ -1,5 +1,5 @@
 {
-  "comment": "GitHub organizations that belong to ITMO, for social_graph seeding. Only needed for organizations whose own GitHub profile does not say so — the ones that do are recognised without this list. Logins are matched case-insensitively.",
+  "comment": "GitHub organizations that belong to ITMO, for social_graph seeding. Only needed for organizations whose own GitHub profile does not say so; the ones that do are recognised without this list. Logins are matched case-insensitively.",
   "organizations": [
     {"login": "ITMO-NSS-team", "note": "Natural Systems Simulation Lab"},
     {"login": "aimclub", "note": "AIM.club, ITMO University"},
