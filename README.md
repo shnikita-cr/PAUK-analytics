@@ -49,5 +49,6 @@ directory together with `manifest.json`, so the notebooks read the newest
 snapshot without a separate activation step. OpenAlex enrichment and other
 stage-specific tables must be regenerated for the new snapshot.
 
-Use `uv run jupyter lab` and run descriptive notebooks in numeric order.
+The full run order, folder by folder, is in `docs/run-order.md`. Use
+`uv run jupyter lab` and run descriptive notebooks in numeric order.
 Do not query the running PAUK service. Use only a restored local database.
