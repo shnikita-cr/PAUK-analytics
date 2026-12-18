@@ -6,9 +6,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from config import CONFIG, ROOT, TABLES, table_filename  # noqa: E402
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
+
+from config import CONFIG, ROOT, TABLES, table_filename  # noqa: E402
 
 DATA = TABLES
 COLORS = ("#1f77b4", "#0046ff", "#d97706", "#777777")

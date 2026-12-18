@@ -13,6 +13,7 @@ import json
 import time
 
 import requests
+
 from cache import cached
 from config import OPENALEX  # noqa: E402
 from settings import optional

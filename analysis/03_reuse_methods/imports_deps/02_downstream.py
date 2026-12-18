@@ -20,8 +20,9 @@ import json
 import re
 import time
 
-import gh  # noqa: E402
 import requests
+
+import gh  # noqa: E402
 from config import TABLES, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")

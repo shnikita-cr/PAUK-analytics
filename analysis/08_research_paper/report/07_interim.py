@@ -17,6 +17,7 @@ import statistics
 from collections import Counter, defaultdict
 
 import matplotlib
+
 from config import ROOT, TABLES, stage_data  # noqa: E402
 
 matplotlib.use("Agg")

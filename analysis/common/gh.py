@@ -9,6 +9,7 @@ from __future__ import annotations
 import time
 
 import requests
+
 from cache import cached as disk_cached
 from config import GITHUB  # noqa: E402
 from settings import optional
