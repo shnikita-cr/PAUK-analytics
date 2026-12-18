@@ -34,6 +34,9 @@ def build_tables(target: Path, projections: dict) -> None:
     for key, (index, label) in TABLE_QUERIES.items():
         entry = next(item for item in projections[key] if item["index"] == index)
         frame = pd.read_json(target / entry["file"], lines=True)
+        # Analytical tables keep list and object properties as their literal text,
+        # so a column that mixes a list with a scalar stays one parquet type.
+        frame = frame.map(lambda value: str(value) if isinstance(value, (list, dict)) else value)
         frame.to_parquet(TABLES / table_filename(label), index=False)
 
 
