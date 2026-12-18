@@ -77,7 +77,7 @@ def fmt(x, *, year=False):
 
 def med_label(v, year=False):
     if year:
-        return f"Медиана: {int(v)}"
+        return f"Медиана: {v:g}"
     s = f"{v:.2f}".rstrip("0").rstrip(".")
     return "Медиана: " + s
 
@@ -147,6 +147,7 @@ def group_overview(df, unit="объектов", definition=None):
             va="center",
         )
     ax.set_xlabel(f"Число {unit}")
+    ax.set_title(f"Распределение {unit} по принадлежности к ИТМО")
     ax.set_ylabel("")
     integer_ticks(ax, "x")
     ax.grid(axis="y", visible=False)
@@ -167,25 +168,30 @@ def trimmed_view(series, *, year=False):
     return cutoff, quantile
 
 
+def numeric_summary(series):
+    v = pd.to_numeric(series, errors="coerce").dropna()
+    n = len(series)
+    quantiles = v.quantile([0.25, 0.75, 0.9, 0.95])
+    return {
+        "Всего объектов": n,
+        "С данными": len(v),
+        "Без данных": n - len(v),
+        "Без данных, %": round(100 * (n - len(v)) / n, 2) if n else None,
+        "Нулевых значений": int((v == 0).sum()),
+        "Нули от известных, %": round(100 * (v == 0).mean(), 2) if len(v) else None,
+        "Среднее": round(v.mean(), 2),
+        "Медиана": round(v.median(), 2),
+        "P25": round(quantiles.loc[0.25], 2),
+        "P75": round(quantiles.loc[0.75], 2),
+        "IQR": round(quantiles.loc[0.75] - quantiles.loc[0.25], 2),
+        "P90": round(quantiles.loc[0.9], 2),
+        "P95": round(quantiles.loc[0.95], 2),
+        "Максимум": v.max(),
+    }
+
+
 def metric_table(df, names):
-    rows = []
-    for field, title in names.items():
-        v = pd.to_numeric(df[field], errors="coerce").dropna()
-        rows.append(
-            {
-                "Показатель": title,
-                "Всего объектов": len(df),
-                "С данными": len(v),
-                "Без данных": len(df) - len(v),
-                "Нулевых значений": int((v == 0).sum()),
-                "Среднее": round(v.mean(), 2) if len(v) else None,
-                "Медиана": round(v.median(), 2) if len(v) else None,
-                "P90": round(v.quantile(0.9), 2) if len(v) else None,
-                "P95": round(v.quantile(0.95), 2) if len(v) else None,
-                "Максимум": v.max() if len(v) else None,
-            }
-        )
-    return pd.DataFrame(rows)
+    return pd.DataFrame([{"Показатель": title, **numeric_summary(df[field])} for field, title in names.items()])
 
 
 def _empty(ax, title):
@@ -201,15 +207,15 @@ def _distribution(ax, values, color, year=False):
         return
     ints = bool(np.all(np.isclose(v, np.rint(v))))
     counts = v.value_counts().sort_index()
-    if ints and (v.nunique() <= 24 or year):
-        xs = np.arange(len(counts))
+    if ints and (v.max() - v.min() <= 24 or year):
+        xs = counts.index.to_numpy(dtype=int)
         bars = ax.bar(xs, counts.values, width=0.82, color=color)
-        ax.set_xticks(xs, [fmt(x, year=year) for x in counts.index])
-        if len(xs) > 10:
+        ticks = np.arange(xs.min(), xs.max() + 1) if xs.max() - xs.min() <= 24 else xs
+        ax.set_xticks(ticks, [fmt(x, year=year) for x in ticks])
+        if len(ticks) > 10:
             ax.tick_params(axis="x", labelsize=8, rotation=45 if year else 0)
-        if len(xs) <= 15:
-            ax.bar_label(bars, padding=2, fontsize=8)
-        ax.set_xlim(-0.6, max(0.6, len(xs) - 0.4))
+        ax.bar_label(bars, padding=2, fontsize=8)
+        ax.set_xlim(xs.min() - 0.6, xs.max() + 0.6)
     elif ints:
         width = max(1, int(np.ceil((v.max() - v.min() + 1) / 24)))
         bins = np.arange(np.floor(v.min()) - 0.5, np.ceil(v.max()) + width + 0.5, width)
@@ -234,7 +240,7 @@ def _distribution(ax, values, color, year=False):
     sns.despine(ax=ax)
 
 
-def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объектов", percentile=None):
+def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объектов", percentile=None, xlabel=None):
     v = pd.to_numeric(df[column], errors="coerce").dropna()
     year = column in ("year", "created_year") if year is None else year
     if percentile is not None and not 0 < percentile < 1:
@@ -266,7 +272,7 @@ def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объ
                 pad=30,
             )
             ax.set_ylabel(f"Число {unit}")
-            ax.set_xlabel(column)
+            ax.set_xlabel(xlabel or column)
     if cutoff is None and len(parts) % 2:
         axes[-1, -1].set_axis_off()
     fig.suptitle(title, fontsize=15, weight="bold")
@@ -275,22 +281,7 @@ def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объ
 
 
 def compare_stats(df, metric):
-    rows = []
-    for name, part in groups(df):
-        s = pd.to_numeric(part[metric], errors="coerce").dropna()
-        if s.empty:
-            rows.append({"Группа": name, "С данными": 0, "Медиана": None, "Среднее": None, "P90": None})
-            continue
-        rows.append(
-            {
-                "Группа": name,
-                "С данными": len(s),
-                "Медиана": round(s.median(), 2),
-                "Среднее": round(s.mean(), 2),
-                "P90": round(s.quantile(0.9), 2),
-            }
-        )
-    return pd.DataFrame(rows)
+    return pd.DataFrame([{"Группа": name, **numeric_summary(part[metric])} for name, part in groups(df)])
 
 
 def category_bars(df, field, title, *, top=12):
@@ -383,10 +374,9 @@ def coverage(df, columns, title):
             for k, label in [(True, "Обязательное"), (False, "Необязательное"), (None, "Не определено")]
             if k in used
         ]
-        ax.legend(
+        fig.legend(
             handles=handles,
-            loc="upper center",
-            bbox_to_anchor=(0.5, -0.17),
+            loc="outside lower center",
             ncol=len(handles),
             frameon=False,
             fontsize=9,
