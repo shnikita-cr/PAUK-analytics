@@ -55,6 +55,7 @@ CELLS = [
     Ячейка ниже загружает локальные артефакты и показывает границы выборки. Все последующие таблицы считаются из этих же объектов, без ручных правок чисел.
     """),
     code("""\
+    # uv run jupyter execute analysis/08_research_paper/pauk_scientific_answers.ipynb --inplace
     from __future__ import annotations
 
     import json
@@ -700,7 +701,7 @@ CELLS = [
         cmap=MONO,
         alpha=0.9,
     )
-    ax.set_title("Проекция репозиториев по общим авторам, 40 проектов")
+    ax.set_title("Сеть репозиториев по общим авторам, 40 проектов")
     fig.colorbar(scatter, ax=ax, label="подразделений")
     ax.axis("off")
     plt.tight_layout()
@@ -1519,7 +1520,7 @@ CELLS = [
     )
     for node in sorted(connected, key=lambda node: -repo_degree[node])[:12]:
         ax.annotate(node.split("/")[-1][:18], positions[node], fontsize=8, xytext=(4, 4), textcoords="offset points")
-    ax.set_title("Проекция репозиториев по общим авторам: размер по степени, цвет по сообществу", fontsize=14)
+    ax.set_title("Сеть репозиториев по общим авторам: размер по степени, цвет по сообществу", fontsize=14)
     ax.set_axis_off()
     colorbar = fig.colorbar(scatter, ax=ax, shrink=0.75, label="непрерывная шкала сообществ по размеру")
     colorbar.set_ticks(list(range(len(community_order))),
