@@ -8,16 +8,13 @@ previously cached pages valid: `filter`, `per-page`, `cursor`, `select`, then
 
 from __future__ import annotations
 
-from config import OPENALEX, ROOT  # noqa: E402
-
-
 import hashlib
 import json
 import os
 import time
-from pathlib import Path
 
 import requests
+from config import OPENALEX, ROOT  # noqa: E402
 from dotenv import load_dotenv
 
 API = "https://api.openalex.org"

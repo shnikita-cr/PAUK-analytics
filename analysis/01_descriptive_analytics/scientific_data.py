@@ -1,9 +1,8 @@
 """Entity-level measures from the local PAUK snapshot."""
 
-from config import NEO4J  # noqa: E402
-
 import pandas as pd
-from visuals import ROOT, load
+from config import NEO4J  # noqa: E402
+from visuals import load
 
 REPOSITORY_RULE = (
     "ИТМО: организация владельца входит в каталог ИТМО или логин владельца "

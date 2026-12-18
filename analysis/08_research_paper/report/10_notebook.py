@@ -9,12 +9,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
-
-
 from textwrap import dedent
 
 import nbformat
+from config import ROOT, stage_data  # noqa: E402
 from nbclient import NotebookClient
 
 OUT = stage_data("08_research_paper")

@@ -9,12 +9,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
-
-
 import json
 import statistics
 from collections import Counter, defaultdict
+
+from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "analysis" / "04_reuse_comparison"))
 from reuse_matrix import compute  # noqa: E402

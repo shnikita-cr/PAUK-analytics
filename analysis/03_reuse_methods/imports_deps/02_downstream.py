@@ -16,16 +16,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from config import TABLES, artifact, stage_data  # noqa: E402
-
-
 import json
 import re
 import time
 
-import requests
-
 import gh  # noqa: E402
+import requests
+from config import TABLES, artifact, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 SLEEP = 7

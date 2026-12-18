@@ -12,13 +12,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from config import artifact, stage_data  # noqa: E402
-
-
 import base64
 import json
 
 import gh  # noqa: E402
+from config import artifact, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 

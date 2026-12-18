@@ -11,13 +11,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import GITHUB, TABLES, stage_data  # noqa: E402
-
 import json
 from collections import defaultdict
 from datetime import UTC, datetime
 
 import gh  # noqa: E402
+from config import GITHUB, TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("03_reuse_methods")
