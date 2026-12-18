@@ -1,6 +1,8 @@
 MATCH (p:Publication)
 RETURN
   p.id AS id,
+  EXISTS { (p)<-[:AUTHORED]-(pe:Person) WHERE pe.is_itmo } AS is_itmo,
+  COUNT { (p)<-[:AUTHORED]-(:Person) } AS authors_count,
   p.title AS title,
   p.type AS type,
   p.fields AS fields,
