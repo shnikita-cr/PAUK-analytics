@@ -1,6 +1,6 @@
 """Compare repository ownership definitions and their effect on the results.
 
-Each definition of ITMO ownership yields a different population; the script
+Each definition of ITMO ownership yields a different selection; the script
 shows which repositories a variant adds or drops, so the choice in the report
 can be justified.
 """
@@ -37,13 +37,13 @@ mongo_repos = {
 }
 
 
-def population(predicate):
+def selection(predicate):
     return {row["id"] for row in rows if row["is_itmo"] and predicate(row)}
 
 
-v1 = population(lambda row: True)
-v2 = population(lambda row: not (mongo_repos.get(row["id"]) or {}).get("is_fork"))
-v3 = population(
+v1 = selection(lambda row: True)
+v2 = selection(lambda row: not (mongo_repos.get(row["id"]) or {}).get("is_fork"))
+v3 = selection(
     lambda row: not (mongo_repos.get(row["id"]) or {}).get("is_fork")
     and (
         "org_catalog" in row["itmo_sources"]

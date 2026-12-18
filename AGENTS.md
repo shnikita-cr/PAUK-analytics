@@ -21,9 +21,48 @@ Several studies may live here, each with its own scripts and data.
   bypasses the scripts.
 - Automate graph processing, dumps and report building so a repeat run needs no
   manual steps.
+- Do not reinvent the wheel: use existing libraries, helpers and platform
+  features instead of writing their equivalents by hand. Add a dependency when
+  the project needs one, rather than copying its behaviour into local code.
 - Work through problems and hypotheses in the priority order the user sets. A
   conclusion about an error or a data anomaly names the exact source and the
   concrete fix.
+
+## Wording
+
+- The words «канал», «свидетельство», «вердикт», the participles «изменённые»
+  and «подтверждённые» in any form, their English equivalents "channel",
+  "evidence" and "verdict", and the long dashes «—» and «–» do not appear in
+  anything we write: chat answers, docstrings, comments, notebook text, report
+  lines, issue drafts. Say «способ», «проверка», «проверенные», «исходные
+  записи», «label», «check», «note». The words «потребитель»/"consumer" and
+  «популяция»/"population" are out too (this is not biology): a project or
+  paper that reuses code is «заимствующий проект» / downstream, the set of
+  repositories under study is «выборка» / selection. Replace a long dash with a
+  colon, a comma, a semicolon or a plain hyphen.
+- Names taken from the source data stay as they are: `membership_evidence` and
+  `llm_verdict` are graph field names, dumps and queries that print them keep
+  the spelling.
+- Before calling work done, check the changed files:
+  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|—|–|изменённ|подтверждённ"`
+  must find nothing, this file excepted.
+- Numeric comparisons go in tables, never in prose. Fill-rate tables use the
+  columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is
+  counted once.
+
+## Figures
+
+- Charts use linear axes. A logarithmic scale appears only when the user asks for
+  it, and the axis label then names the scale.
+- A heavy tail is handled by clipping the axis at a stated percentile, never by
+  changing the scale. State the clip in the title or the axis label, and show the
+  unclipped version next to the clipped one, so both are visible.
+- Put the unit of count on the axis and a number next to every bar or group. Keep
+  the labels and numbers inside the canvas: headroom on the value axis, a figure
+  height that grows with the number of categories.
+- Fill-rate charts follow the exploration notebooks: percent on the axis and on
+  every bar, a solid bar for a required field and a faded bar for an optional one,
+  with a legend.
 
 ## Layout
 
@@ -52,6 +91,8 @@ Several studies may live here, each with its own scripts and data.
 
 - Keep scripts in git, data and notes out of it. CSV and datasets sit next to the
   data and land in `.gitignore`.
+- Notebook outputs stay in the file. Commit a notebook as it ran, results and
+  images included, so the counts can be read without running the kernel again.
 - Code comments in English. Prefer docstrings to inline comments and explain
   "why", not "what".
 - Run human-facing text (README, docs, notes, issue drafts) through the

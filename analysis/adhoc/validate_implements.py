@@ -47,18 +47,18 @@ for link in links:
     if repo_id:
         relevance[(repo_id, link["publication_id"])].append(link.get("is_relevant"))
 
-verdicts = Counter()
+checks = Counter()
 for pair in graph_pairs:
     values = relevance.get(pair, [])
     if not values:
-        verdicts["no_link_row"] += 1
+        checks["no_link_row"] += 1
     elif any(value is True for value in values):
-        verdicts["relevant_true"] += 1
+        checks["relevant_true"] += 1
     elif any(value is None for value in values):
-        verdicts["null"] += 1
+        checks["null"] += 1
     else:
-        verdicts["false"] += 1
-print("IMPLEMENTS evidence:", dict(verdicts))
+        checks["false"] += 1
+print("IMPLEMENTS checks:", dict(checks))
 
 mention_pairs = {
     (row["target_id"], row["publication_id"])

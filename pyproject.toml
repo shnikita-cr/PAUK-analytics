@@ -7,9 +7,14 @@ requires-python = ">=3.12"
 
 dependencies = [
     "matplotlib>=3.9",
+    "seaborn>=0.13.2",
     "neo4j>=6.2.0",
+    "pandas>=3.1.2",
     "pymongo>=4.17.0",
     "requests>=2.34.2",
+    "scikit-learn>=1.6.0",
+    "python-dotenv>=1.2.4",
+    "networkx>=3.4",
 ]
 
 [tool.uv]
