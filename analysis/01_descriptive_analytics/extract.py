@@ -29,8 +29,8 @@ def dump(name: str, rows: list[dict]) -> None:
     print(f"{name}: {len(rows)} rows -> {path}")
 
 
-def mongo_rows(name: str, projection: dict, query: dict | None = None) -> list[dict]:
-    return documents(name, projection=projection, filter_=query, offline=False)
+def mongo_rows(name: str, fields: dict, query: dict | None = None) -> list[dict]:
+    return documents(name, fields=fields, filter_=query, offline=False)
 
 
 repos = mongo_rows("repositories", {
@@ -52,7 +52,7 @@ pubs = mongo_rows("publications", {
 })
 dump("publications", pubs)
 
-links = documents("repo_links", projection={"_id": 0, "publication_id": 1, "links": 1}, offline=False)
+links = documents("repo_links", fields={"_id": 0, "publication_id": 1, "links": 1}, offline=False)
 flat = []
 for row in links:
     for link in row.get("links") or []:
@@ -64,7 +64,7 @@ for row in links:
         })
 dump("repo_links", flat)
 
-profiles = documents("github_profiles", projection={"_id": 0}, offline=False)
+profiles = documents("github_profiles", fields={"_id": 0}, offline=False)
 dump("github_profiles", profiles)
 
 

@@ -90,7 +90,7 @@ rows = [
     ("из них modified", summary["forks_modified"]),
     ("из них derivative", summary["forks_derivative"]),
     ("Форков с недоступным сравнением", summary["forks_unknown"]),
-    ("Репозиториев с проверенным производным развитием", summary["repos_with_derivative"]),
+    ("Репозиториев с собственным производным развитием", summary["repos_with_derivative"]),
     ("Наблюдений «репозиторий и год»", summary["panel_rows"]),
     ("Положительных наблюдений", summary["panel_positive_rows"]),
 ]

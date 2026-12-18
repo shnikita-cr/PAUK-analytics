@@ -76,7 +76,7 @@ def main() -> None:
     lines = ["# Чувствительность к правилу отбора (strict vs broad)", "",
              "Broad: итоговая выборка (`selection.json`, 126 репозиториев).",
              "Strict: broad без репозиториев с `owner_basis=login_or_profile` (13 репозиториев).",
-             "Сырые хиты code search не являются проверенным заимствованием.", "",
+             "Сырые хиты code search не доказывают заимствование.", "",
              "| " + " | ".join(headers) + " |",
              "| " + " | ".join(["---"] * len(headers)) + " |"]
     for r in rows:

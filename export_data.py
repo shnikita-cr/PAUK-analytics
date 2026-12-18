@@ -28,11 +28,11 @@ TABLE_QUERIES.update({
 })
 
 
-def build_tables(target: Path, projections: dict) -> None:
+def build_tables(target: Path, exports: dict) -> None:
     import pandas as pd
     TABLES.mkdir(parents=True, exist_ok=True)
     for key, (index, label) in TABLE_QUERIES.items():
-        entry = next(item for item in projections[key] if item["index"] == index)
+        entry = next(item for item in exports[key] if item["index"] == index)
         frame = pd.read_json(target / entry["file"], lines=True)
         # Analytical tables keep list and object properties as their literal text,
         # so a column that mixes a list with a scalar stays one parquet type.
@@ -74,7 +74,7 @@ def main() -> None:
         parser.error('No queries found')
     target = snapshot_directory()
     entries = {}
-    projections = {}
+    exports = {}
     for path in paths:
         name = path.relative_to(root).with_suffix('').as_posix()
         result = query(name, refresh=args.refresh, offline=False)
@@ -92,14 +92,14 @@ def main() -> None:
             relative = path.relative_to(root / '01_descriptive_analytics')
             stem, index = relative.stem.rsplit('__', 1)
             key = (relative.parent / (stem + '.cypher')).as_posix()
-            projections.setdefault(key, []).append({'index': int(index), 'file': str(output.relative_to(target)),
+            exports.setdefault(key, []).append({'index': int(index), 'file': str(output.relative_to(target)),
                 'rows': len(rows), 'missing': sorted({match for notice in result['notices'] for match in re.findall(r'property `([^`]+)` does not exist', notice)}), 'query': path.read_text()})
         print(name, len(rows))
     if args.stage == "01_descriptive_analytics":
-        for group in projections.values():
+        for group in exports.values():
             group.sort(key=lambda item: item["index"])
-        write_json(target / "manifest.json", {"captured_at": required("NEO4J_SNAPSHOT"), "queries": projections})
-        build_tables(target, projections)
+        write_json(target / "manifest.json", {"captured_at": required("NEO4J_SNAPSHOT"), "queries": exports})
+        build_tables(target, exports)
     write_json(target / ('manifest-' + digest(sorted(entries)) + '.json'), entries)
 
 

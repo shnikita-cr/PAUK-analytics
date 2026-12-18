@@ -64,7 +64,7 @@ def field_coverage(frame: pd.DataFrame) -> pd.DataFrame:
 def field_summary(
     presence: pd.DataFrame, rows: pd.DataFrame, required: dict[str, bool] | None = None
 ) -> pd.DataFrame:
-    """Presence (a `keys(n)` query) and filled coverage (a projection) in one table.
+    """Presence (a `keys(n)` query) and filled coverage (a field dump) in one table.
 
     The first two columns of `presence` are read as field name and count.
     `required` carries the mandatory flag per field, as the schema query reports
@@ -192,7 +192,7 @@ def endpoint_pairs(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def mentions_label(frame: pd.DataFrame, label: str) -> pd.DataFrame:
-    """Rows of an endpoint projection whose `from_type` or `to_type` is `label`.
+    """Rows of an endpoint table whose `from_type` or `to_type` is `label`.
 
     The columns hold either a single label (an `Endpoints`-style query) or a
     list (the raw `labels()` of a per-type query), so both are accepted.
