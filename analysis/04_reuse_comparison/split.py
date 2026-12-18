@@ -13,13 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 from statistics import median
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("04_reuse_comparison")
 
-selection = set(json.loads((artifact("selection.json")).read_text(encoding="utf-8"))["repo_ids"])
-forks = [f for f in json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
+selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+forks = [f for f in json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
 ownership = {row["id"]: row for row in json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))}
 mongo = {row["id"]: row for row in (json.loads(line) for line in (DATA / "repositories.jsonl").open(encoding="utf-8"))}
 graph = {row["id"]: row for row in (json.loads(line) for line in (DATA / "graph_repositories.jsonl").open(encoding="utf-8"))}

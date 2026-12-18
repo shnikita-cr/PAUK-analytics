@@ -16,7 +16,7 @@ import json
 import re
 
 import requests
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 HEADERS = {"User-Agent": "pauk-analytics"}
@@ -49,7 +49,7 @@ def pypi_json(pkg: str) -> dict | None:
 
 
 def main() -> None:
-    sel = json.loads((artifact("selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
     urls = {}
     for line in (TABLES / "graph_repositories.jsonl").open(encoding="utf-8"):
         row = json.loads(line)
@@ -80,7 +80,7 @@ def main() -> None:
         print(f"[{i}/{len(sel['repo_ids'])}] {full}: {row['package']} linked={row['linked']}", flush=True)
 
     found = [r for r in rows if r["package"]]
-    artifact("pypi_names.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    (stage_data("03_reuse_methods") / "pypi_names.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\npypi пакетов найдено: {len(found)} из {len(rows)} | ссылка ведёт на тот же репозиторий: "
           f"{sum(1 for r in found if r['linked'])}")
     print(f"записано: {OUT / 'pypi_names.json'}")

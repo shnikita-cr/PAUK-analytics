@@ -20,7 +20,7 @@ esac
 
 cd "$(dirname "$0")"
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-for var in PAUK_DUMP_SSH PAUK_DUMP_DIR MONGO_DB NEO4J_PASSWORD; do
+for var in PAUK_DUMP_SSH PAUK_DUMP_DIR MONGO_DB NEO4J_USER NEO4J_PASSWORD NEO4J_DATABASE; do
   if [ -z "${!var:-}" ]; then
     echo "missing $var, put it in .env (see docs/local-data.md)" >&2
     exit 1
@@ -166,7 +166,7 @@ load_neo4j() {
     -e NEO4J_server_memory_heap_max__size=1g \
     -v "$PWD/$D:/backup" \
     --entrypoint neo4j-admin neo4j:2026.05.0 \
-    database load neo4j --from-path=/backup --overwrite-destination=true
+    database load "$NEO4J_DATABASE" --from-path=/backup --overwrite-destination=true
   docker compose start neo4j
 }
 
@@ -175,7 +175,7 @@ check() {
   pause
   docker compose exec -T mongo mongo --quiet "$MONGO_DB" \
     --eval 'print("mongo repositories:", db.repositories.countDocuments())'
-  docker compose exec -T neo4j cypher-shell -u neo4j -p "$NEO4J_PASSWORD" \
+  docker compose exec -T neo4j cypher-shell -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" -d "$NEO4J_DATABASE" \
     "MATCH (n) RETURN count(n)"
 }
 

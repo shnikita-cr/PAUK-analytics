@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from config import ROOT, TABLES, table_filename  # noqa: E402
+from config import CONFIG, ROOT, TABLES, table_filename  # noqa: E402
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
@@ -16,8 +16,8 @@ sns.set_theme(
     style="whitegrid",
     font="DejaVu Sans",
     rc={
-        "figure.dpi": 190,
-        "savefig.dpi": 300,
+        "figure.dpi": CONFIG["visualization"]["dpi"],
+        "savefig.dpi": CONFIG["visualization"]["savefig_dpi"],
         "axes.spines.top": False,
         "axes.spines.right": False,
         "grid.alpha": 0.14,

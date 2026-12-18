@@ -12,12 +12,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("03_reuse_methods")
 
-forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))
+forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
 compares = {
     (row["upstream"], row["fork_owner"]): row
     for row in json.loads((DATA / "fork_compare.json").read_text(encoding="utf-8"))

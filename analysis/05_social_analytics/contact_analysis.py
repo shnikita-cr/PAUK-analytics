@@ -15,7 +15,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import csv
-import os
 from collections import defaultdict
 
 import matplotlib
@@ -23,18 +22,11 @@ from config import GITHUB  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from neo4j import GraphDatabase  # noqa: E402
+from neo4j_client import query  # noqa: E402
 
-URI = os.environ.get("NEO4J_URI", "bolt://neo4j:7687")
-AUTH = (os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", ""))
 OUT_DIR = GITHUB / "cache" / "charts"
 
-QUERY = """MATCH (p:Person)-[:AUTHORED]->(pub:Publication)
-WITH p, count(DISTINCT pub.id) AS pubs, max(pub.year)-min(pub.year) AS span
-MATCH (p)-[:AUTHORED]->(:Publication)<-[:AUTHORED]-(q:Person)
-WHERE p.id <> q.id
-RETURN p.id AS pid, coalesce(p.is_itmo, false) AS itmo, pubs, span,
-       count(DISTINCT q.id) AS contacts"""
+QUERY = "05_social_analytics/contacts"
 
 
 def pearson(xs: list[float], ys: list[float]) -> float:
@@ -61,14 +53,12 @@ def q(values: list[float], pct: float) -> float:
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    driver = GraphDatabase.driver(URI, auth=AUTH)
-    result = driver.execute_query(QUERY, database_="neo4j")
+    result = query(QUERY)
 
     rows = [
         (r["pid"], r["itmo"], int(r["pubs"]), int(r["span"]), int(r["contacts"]))
-        for r in result.records
+        for r in result["rows"]
     ]
-    driver.close()
 
     with (OUT_DIR / "contacts_dataset.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)

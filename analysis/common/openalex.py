@@ -10,19 +10,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import time
 
 import requests
-from config import OPENALEX, ROOT  # noqa: E402
-from dotenv import load_dotenv
+from config import OPENALEX  # noqa: E402
+from settings import optional
+from cache import cached
 
 API = "https://api.openalex.org"
-load_dotenv(ROOT / ".env")
-MAILTO = os.environ.get("OPENALEX_MAILTO", "")
+MAILTO = optional("OPENALEX_MAILTO")
 # Without a key every request draws from a $0.10 budget shared by the whole
 # network IP, which the ~1000 pages of this crawl exhaust within minutes.
-API_KEY = os.environ.get("OPENALEX_API_KEY", "")
+API_KEY = optional("OPENALEX_API_KEY")
 RAW = OPENALEX / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
 
@@ -31,14 +30,13 @@ def cached_get(url: str, params: dict) -> dict:
     """Fetch a page, storing the raw response next to the query that produced it."""
     key = hashlib.sha1(json.dumps([url, params], sort_keys=True).encode()).hexdigest()
     path = RAW / f"{key}.json"
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
-    response = requests.get(url, params=params, timeout=60)
-    if response.status_code == 429:
-        time.sleep(5)
+    def fetch():
         response = requests.get(url, params=params, timeout=60)
-    response.raise_for_status()
-    payload = response.json()
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    time.sleep(0.2)
-    return payload
+        if response.status_code == 429:
+            time.sleep(5)
+            response = requests.get(url, params=params, timeout=60)
+        response.raise_for_status()
+        payload = response.json()
+        time.sleep(0.2)
+        return payload
+    return cached(path, fetch)

@@ -16,7 +16,7 @@ import json
 from collections import Counter, defaultdict
 from datetime import date
 
-from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
+from config import ROOT, TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("01_descriptive_analytics")
@@ -44,7 +44,7 @@ def load_lines(name: str) -> list[dict]:
 
 
 def load_csv() -> list[dict]:
-    with (artifact("analytics_dataset.csv")).open(encoding="utf-8", newline="") as handle:
+    with ((stage_data("07_prediction") / "analytics_dataset.csv")).open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 
@@ -238,7 +238,7 @@ def main() -> None:
         "missing": audit_missing(rows),
         "pr_coverage": audit_pr_coverage(load_json("fork_compare.json"), load_json("fork_pulls.json")),
     }
-    path = artifact("pipeline-audit.json")
+    path = (stage_data("01_descriptive_analytics") / "pipeline-audit.json")
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{path}: {len(report)} checks")
 

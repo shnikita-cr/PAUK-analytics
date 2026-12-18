@@ -1,0 +1,1 @@
+MATCH (p:Publication)-[m:MENTIONS_LINK]->(x) RETURN p.id AS publication_id, x.id AS target_id, labels(x)[0] AS target_label, m.is_relevant AS is_relevant, m.classification_status AS classification_status, m.llm_confidence AS llm_confidence, m.llm_reason AS llm_reason, m.candidate_urls AS candidate_urls, m.context AS context, m.page_number AS page_number

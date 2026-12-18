@@ -11,23 +11,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
-import os
 
 from config import TABLES  # noqa: E402
-from neo4j import GraphDatabase
+from neo4j_client import query as graph_query
 
 DATA = TABLES
 DATA.mkdir(parents=True, exist_ok=True)
 
-driver = GraphDatabase.driver(
-    os.environ.get("NEO4J_URI", "bolt://neo4j:7687"),
-    auth=(os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", "")),
-)
 
 
 def dump(name: str, query: str) -> None:
-    with driver.session() as session:
-        rows = [dict(record) for record in session.run(query)]
+    rows = graph_query(query)["rows"]
     path = DATA / f"{name}.jsonl"
     with path.open("w", encoding="utf-8") as fh:
         for row in rows:
@@ -37,20 +31,13 @@ def dump(name: str, query: str) -> None:
 
 dump(
     "authored",
-    "MATCH (p:Person)-[:AUTHORED]->(pub:Publication) "
-    "RETURN p.id AS person_id, pub.id AS publication_id",
+    '01_descriptive_analytics/extract/authored',
 )
 dump(
     "person_departments",
-    "MATCH (p:Person)-[:BELONGS_TO]->(d:Department) "
-    "RETURN p.id AS person_id, d.id AS department_id, "
-    "coalesce(d.name_en, d.name_ru) AS department, "
-    "d.name_en AS department_en, d.name_ru AS department_ru",
+    '01_descriptive_analytics/extract/person_departments',
 )
 dump(
     "departments",
-    "MATCH (d:Department) RETURN d.id AS id, "
-    "coalesce(d.name_en, d.name_ru) AS name, "
-    "d.name_en AS name_en, d.name_ru AS name_ru",
+    '01_descriptive_analytics/extract/departments',
 )
-driver.close()

@@ -1,59 +1,42 @@
-"""Local, read-only Neo4j queries with a snapshot-specific disk cache."""
-
-from __future__ import annotations
-
-import hashlib
+"""Named read-only Cypher queries with isolated snapshot caches."""
 import json
-import os
-import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
+from cache import cached, digest
+from config import NEO4J, ROOT
+from settings import required
 
-from config import CONFIG, NEO4J, ROOT  # noqa: E402
+
+def snapshot_directory(snapshot: str | None = None) -> Path:
+    uri = required('NEO4J_URI')
+    database = required('NEO4J_DATABASE')
+    snapshot = snapshot or required('NEO4J_SNAPSHOT')
+    for value in (database, snapshot):
+        if not value or Path(value).name != value or value in ('.', '..') or '\\' in value:
+            raise ValueError('Invalid database or snapshot name')
+    return NEO4J / digest(uri) / database / snapshot
 
 
-def query(
-    cypher: str,
-    *,
-    snapshot: str,
-    profile: str = "pauk",
-    database: str | None = None,
-    parameters: dict | None = None,
-) -> dict:
-    """Return rows and missing-property notices; cache exact query inputs."""
-    if not snapshot.strip():
-        raise ValueError("A snapshot identifier is required")
-    settings = CONFIG["neo4j"][profile]
-    uri = settings["uri"]
-    if urlsplit(uri).hostname not in {"localhost", "127.0.0.1", "::1", "neo4j"}:
-        raise ValueError("Only local Neo4j is permitted")
-    database = database or settings["database"]
-    parameters = parameters or {}
-    key = json.dumps([profile, uri, database, snapshot, cypher, parameters],
-                     sort_keys=True, ensure_ascii=False, allow_nan=False)
-    target = NEO4J / "cache" / (hashlib.sha256(key.encode()).hexdigest() + ".json")
-    if target.is_file():
-        return json.loads(target.read_text(encoding="utf-8"))
+def query(name: str, *, snapshot: str | None = None, parameters: dict | None = None,
+          refresh: bool = False, offline: bool = True) -> dict:
+    root = ROOT / 'queries'
+    path = (root / (name + '.cypher')).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError('Query outside queries directory')
+    cypher = path.read_text(encoding='utf-8')
+    params = parameters or {}
+    target = snapshot_directory(snapshot) / 'queries' / (digest([cypher, params]) + '.json')
 
-    from dotenv import load_dotenv
-    from neo4j import GraphDatabase, RoutingControl
-
-    load_dotenv(ROOT / ".env")
-    with GraphDatabase.driver(uri, auth=(os.getenv("NEO4J_USER", "neo4j"),
-                                           os.environ[settings["password_env"]])) as driver:
-        records, summary, _ = driver.execute_query(
-            cypher, parameters_=parameters, database_=database, routing_=RoutingControl.READ
-        )
-        if summary.counters.contains_updates or summary.counters.contains_system_updates:
-            raise RuntimeError("Query returned update counters; refusing to cache")
-        result = {"rows": [record.data() for record in records],
-                  "notices": [status.status_description for status in summary.gql_status_objects]}
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent, delete=False) as stream:
-        temporary = Path(stream.name)
-        json.dump(result, stream, ensure_ascii=False, default=str)
-    try:
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return json.loads(target.read_text(encoding="utf-8"))
+    def fetch() -> dict:
+        from neo4j import GraphDatabase, RoutingControl
+        uri = required('NEO4J_URI')
+        if urlsplit(uri).hostname not in {'localhost', '127.0.0.1', '::1', 'neo4j'}:
+            raise ValueError('Only local Neo4j is permitted')
+        with GraphDatabase.driver(uri, auth=(required('NEO4J_USER'), required('NEO4J_PASSWORD'))) as driver:
+            records, summary, _ = driver.execute_query(cypher, parameters_=params,
+                database_=required('NEO4J_DATABASE'), routing_=RoutingControl.READ)
+            if summary.counters.contains_updates or summary.counters.contains_system_updates:
+                raise RuntimeError('Unexpected write query')
+            return {'rows': json.loads(json.dumps([record.data() for record in records], default=str)),
+                    'notices': [status.status_description for status in summary.gql_status_objects]}
+    return cached(target, fetch, refresh=refresh, offline=offline)

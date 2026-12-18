@@ -13,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 from collections import Counter
 
-from config import artifact, stage_data  # noqa: E402
+from config import stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
-forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))
+forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
 
 changed = [f for f in forks if f["category"] != "inactive" and f["category"] != "unknown"]
 changed.sort(key=lambda f: (f["upstream"], -(f["ahead_by"] or 0)))
