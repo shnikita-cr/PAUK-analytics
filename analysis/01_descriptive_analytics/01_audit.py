@@ -20,18 +20,22 @@ from config import ROOT, TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("01_descriptive_analytics")
-PIPELINE = ROOT / "analysis" / "pipeline"
+REUSE = stage_data("03_reuse_methods")
 
 
-def load_module(name: str, filename: str):
-    spec = importlib.util.spec_from_file_location(name, PIPELINE / filename)
+def load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-classify = load_module("classify08", "08_classify.py")
-dataset = load_module("dataset09", "09_dataset.py")
+def load_reuse_json(name: str):
+    return json.loads((REUSE / name).read_text(encoding="utf-8"))
+
+
+classify = load_module("classify", ROOT / "analysis" / "03_reuse_methods" / "classify.py")
+dataset = load_module("dataset", ROOT / "analysis" / "07_prediction" / "dataset.py")
 
 
 def load_json(name: str):
@@ -224,8 +228,8 @@ def audit_pr_coverage(compares: list[dict], pulls: list[dict]) -> dict:
 
 
 def main() -> None:
-    forks = load_json("out/forks_classified.json")
-    panel = load_json("out/panel.json")
+    forks = load_reuse_json("forks_classified.json")
+    panel = load_reuse_json("panel.json")
     rows = load_csv()
     report = {
         "snapshot_date": dataset.SNAPSHOT_DATE.isoformat(),

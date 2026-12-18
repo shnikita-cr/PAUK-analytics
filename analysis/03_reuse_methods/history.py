@@ -33,7 +33,7 @@ def week_year(week: int) -> int:
 
 
 def main() -> None:
-    panel = load_json("out/panel.json")
+    panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))
     ownership = {row["id"]: row for row in load_json("repo_ownership.json")}
     repo_ids = sorted({row["repo_id"] for row in panel if row["repo_id"] in ownership})
     rows = []
