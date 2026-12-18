@@ -2,6 +2,8 @@ MATCH (pe:Person)
 RETURN
   pe.id AS id,
   pe.is_itmo AS is_itmo,
+  COUNT { (pe)-[:AUTHORED]->(:Publication) } AS papers_count,
+  COUNT { (pe)-[:BELONGS_TO]->(:Department) } AS departments_count,
   pe.openalex_id AS openalex_id,
   pe.orcid AS orcid,
   pe.name_raw AS name_raw,
