@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
-from config import NEO4J
+from neo4j_client import snapshot_directory
 
 
 @dataclass(frozen=True)
@@ -17,31 +17,31 @@ class QueryResult:
     missing: tuple[str, ...]
 
 
-def manifest(graph: str) -> dict:
-    return json.loads((NEO4J / graph / "manifest.json").read_text(encoding="utf-8"))
+def manifest() -> dict:
+    return json.loads((snapshot_directory() / "manifest.json").read_text(encoding="utf-8"))
 
 
-def load_results(graph: str, key: str) -> list[QueryResult]:
-    entries = manifest(graph)["queries"][key]
+def load_results(key: str) -> list[QueryResult]:
+    entries = manifest()["queries"][key]
     results = []
     for entry in entries:
-        path = NEO4J / graph / entry["file"]
+        path = snapshot_directory() / entry["file"]
         with path.open(encoding="utf-8") as stream:
             rows = [json.loads(line) for line in stream if line.strip()]
         results.append(QueryResult(entry["query"], pd.DataFrame(rows), tuple(entry["missing"])))
     return results
 
 
-def load_group(graph: str, group: str) -> dict[str, list[QueryResult]]:
-    return {Path(key).stem: load_results(graph, key)
-            for key in manifest(graph)["queries"] if str(Path(key).parent).replace("\\", "/") == group}
+def load_group(group: str) -> dict[str, list[QueryResult]]:
+    return {Path(key).stem: load_results(key)
+            for key in manifest()["queries"] if str(Path(key).parent).replace("\\", "/") == group}
 
 
 def is_filled(value: object) -> bool:
     """True when a cell carries a real value: not null and not an empty container."""
     if isinstance(value, (list, tuple, set, dict)):
         return len(value) > 0
-    if value is None:
+    if value is None or value is pd.NA or value is pd.NaT:
         return False
     if isinstance(value, float) and pd.isna(value):
         return False
@@ -53,7 +53,9 @@ def field_coverage(frame: pd.DataFrame) -> pd.DataFrame:
     total = len(frame)
     rows = []
     for column in frame.columns:
-        filled = int(frame[column].map(is_filled).sum())
+        # Iterate values instead of Series.map: on an Arrow-backed string column
+        # map goes through astype(object), which crashes pyarrow on long text.
+        filled = sum(is_filled(value) for value in frame[column])
         share = round(filled / total, 4) if total else 0.0
         rows.append({"field": column, "filled": filled, "total": total, "share": share})
     return pd.DataFrame(rows).sort_values("filled", ascending=False, ignore_index=True)

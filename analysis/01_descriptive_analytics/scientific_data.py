@@ -1,7 +1,7 @@
 """Entity-level measures from the local PAUK snapshot."""
 
 import pandas as pd
-from config import NEO4J  # noqa: E402
+from neo4j_client import snapshot_directory  # noqa: E402
 from visuals import load
 
 REPOSITORY_RULE = (
@@ -12,7 +12,8 @@ REPOSITORY_RULE = (
 PERSON_RULE = "Группы по Person.is_itmo: True, False и отсутствие значения."
 
 
-SNAPSHOT = NEO4J / "pauk"
+SNAPSHOT = snapshot_directory()
+EXPORTS = SNAPSHOT / "exports" / "01_descriptive_analytics"
 
 
 def pairs(name, keys, reference):
@@ -39,7 +40,7 @@ def scientific_tables():
     imp = pairs("Implements", ["repo_id", "publication_id"], refs)
     men = pairs("Mentions", ["repo_id", "publication_id"], refs)
     dev = pairs("RepoDevelopers", ["repo_id", "person_id"], (repo.repo_id, person.id))
-    auth = pd.read_json(SNAPSHOT / "shared/relationships/AUTHORED__1.jsonl", lines=True)
+    auth = pd.read_json(EXPORTS / "shared/relationships/AUTHORED__1.jsonl", lines=True)
     auth = auth.rename(columns={"from_id": "person_id", "to_id": "publication_id"})[["person_id", "publication_id"]]
     assert not auth.duplicated().any()
     assert auth.person_id.isin(person.id).all() and auth.publication_id.isin(publication.id).all()
@@ -54,7 +55,7 @@ def scientific_tables():
     )
     assert dev.person_id.map(person.set_index("id").is_itmo).eq(dev.is_itmo).all()
     department = load("Department")
-    produced = pd.read_json(SNAPSHOT / "shared/relationships/PRODUCED_BY__1.jsonl", lines=True)
+    produced = pd.read_json(EXPORTS / "shared/relationships/PRODUCED_BY__1.jsonl", lines=True)
     produced = produced.rename(columns={"from_id": "publication_id", "to_id": "department_id"})[
         ["publication_id", "department_id"]
     ]
@@ -131,7 +132,7 @@ def endpoint_coverage():
     rows = []
     for row in edges.itertuples(index=False):
         relation = row.relationship
-        raw = pd.read_json(SNAPSHOT / f"shared/relationships/{relation}__1.jsonl", lines=True)
+        raw = pd.read_json(EXPORTS / f"shared/relationships/{relation}__1.jsonl", lines=True)
         raw = raw[
             raw.from_type.map(lambda x, label=row.from_type: label in x)
             & raw.to_type.map(lambda x, label=row.to_type: label in x)
