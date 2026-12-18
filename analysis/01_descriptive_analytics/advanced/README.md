@@ -23,3 +23,17 @@ Counts are computed from the complete available data. Some figures add a view
 limited at a specified percentile; its title states the threshold and excluded
 count. Axes remain linear. The detailed field report distinguishes required,
 optional and unspecified fields according to the stored schema.
+
+## Extended descriptive reports
+
+- 09: pairwise Spearman correlations and scatterplots.
+- 10: concentration, Lorenz curves, empirical distributions, and boxplots.
+- 11: publication-year distributions of implementations and mentions.
+- 12: scientific links, author and developer roles, and GitHub measures.
+
+The extensions read the same compact tables and the saved AUTHORED query.
+IMPLEMENTS and CONTRIBUTED_TO pairs are taken from the corresponding joined
+tables; their totals match RepositoryMatrix. The owner groups reuse visuals.py.
+The overview reports distinct endpoints only where their identifiers are available.
+All plots use linear axes. Percentile limits are defined per measure; the full
+range is retained. Run the notebooks using the project's Jupyter environment.
