@@ -54,7 +54,11 @@ fill `data/tables/` and `data/<stage>/`), then the notebooks in name order.
    `10_temporal_analysis`, `11_scientific_activity`, `12_relationships`.
 
 Diagnostics: `validate_implements.py` (console only), `inventory.py` (needs
-`data/tables/forks_by_repo.json` from stage 03).
+`data/tables/forks_by_repo.json` from stage 03). `01_audit.py` runs after stages
+03 and 07: it reads `data/03_reuse_methods/forks_classified.json`, `panel.json`
+and `data/07_prediction/analytics_dataset.csv`, and writes
+`data/01_descriptive_analytics/pipeline-audit.json`, which the stage 08 report
+scripts and the final notebook read.
 
 ### 02_graph_analytics
 
@@ -136,16 +140,3 @@ stage 08 report scripts `01`, `02`, `04`, `05`, `06`, `08` and
 `report/07_interim.py`.
 
 `analysis/07_5_graph_visualization/` is empty.
-
-## Known gaps
-
-- `analysis/01_descriptive_analytics/01_audit.py` cannot run on the current tree:
-  it loads `08_classify.py` and `09_dataset.py` from `ROOT / "analysis" / "pipeline"`
-  (line 23, absent) and reads `out/forks_classified.json` and `out/panel.json`
-  (lines 227, 228). The current producers are `analysis/03_reuse_methods/classify.py`,
-  which writes `forks_classified.json`, `panel.json` into
-  `data/03_reuse_methods/`, and `analysis/07_prediction/dataset.py`. Its output
-  `data/01_descriptive_analytics/pipeline-audit.json` is required by
-  `report/07_interim.py`, `report/08_structured.py` and the final notebook.
-- `analysis/03_reuse_methods/history.py` reads `data/tables/out/panel.json`
-  (line 36); the current producer writes `data/03_reuse_methods/panel.json`.
