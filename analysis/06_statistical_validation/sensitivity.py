@@ -1,7 +1,7 @@
 """Compare strict vs broad selection (owner_basis sensitivity).
 
 Run:
-  uv run python analysis/08_research_paper/report/09_sensitivity.py
+  uv run python analysis/06_statistical_validation/sensitivity.py
 """
 from __future__ import annotations
 
