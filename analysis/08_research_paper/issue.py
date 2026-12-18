@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("08_research_paper")
@@ -33,7 +33,7 @@ def cell(value) -> str:
 def main() -> None:
     mentions = load("mentions")
     publications = {row["id"]: row for row in load("publications")}
-    selection = set(json.loads((artifact("selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 
     def pub(publication_id: str) -> str:
         row = publications.get(publication_id) or {}
@@ -91,7 +91,7 @@ def main() -> None:
             f"| {cell(row.get('llm_confidence'))} | {cell(reason)} |"
         )
 
-    path = artifact("issue_pauk.md")
+    path = (stage_data("08_research_paper") / "issue_pauk.md")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"issue data -> {path}")
     print(f"  candidates: {len(candidates)}")

@@ -16,7 +16,7 @@ import base64
 import json
 
 import gh  # noqa: E402
-from config import artifact, stage_data  # noqa: E402
+from config import stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 
@@ -73,8 +73,8 @@ def main() -> None:
     print(f"FEDOT dependents API: HTTP {status}")
     if status == 200 and isinstance(dependents, dict):
         print("  total:", dependents.get("total_count"), "sample:", [r.get("name") for r in dependents.get("repositories") or []][:10])
-        artifact("fedot_dependents.json").write_text(json.dumps(dependents, ensure_ascii=False), encoding="utf-8")
-    artifact("fedot_family_github.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        (stage_data("03_reuse_methods") / "fedot_dependents.json").write_text(json.dumps(dependents, ensure_ascii=False), encoding="utf-8")
+    (stage_data("03_reuse_methods") / "fedot_family_github.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

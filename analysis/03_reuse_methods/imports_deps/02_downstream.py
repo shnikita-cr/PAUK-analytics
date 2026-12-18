@@ -22,7 +22,7 @@ import time
 
 import gh  # noqa: E402
 import requests
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 SLEEP = 7
@@ -69,15 +69,15 @@ def search(q: str) -> tuple[int, list[dict]]:
 
 
 def main() -> None:
-    sel = json.loads((artifact("selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
     packages = {r["repo_id"]: r.get("package")
-                for r in json.loads((artifact("pypi_names.json")).read_text(encoding="utf-8"))}
+                for r in json.loads(((stage_data("03_reuse_methods") / "pypi_names.json")).read_text(encoding="utf-8"))}
     graph = {}
     for line in (TABLES / "graph_repositories.jsonl").open(encoding="utf-8"):
         row = json.loads(line)
         graph[row["id"]] = row
     corpus = set(sel["repo_ids"])
-    forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))
+    forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
     fork_names = set()
     for f in forks if isinstance(forks, list) else forks.values():
         name = f.get("fork_url") or f"{f.get('fork_owner', '')}/{f.get('fork_name', '')}"
@@ -117,7 +117,7 @@ def main() -> None:
                                                    for r, o in v["repos"].items()]}
                                  for k, v in kinds.items()}})
 
-    with (artifact("code_downstream.jsonl")).open("w", encoding="utf-8") as fh:
+    with ((stage_data("03_reuse_methods") / "code_downstream.jsonl")).open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     print("\nитоги по внешним заимствующим проектам (другие владельцы):")

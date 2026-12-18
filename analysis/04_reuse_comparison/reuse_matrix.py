@@ -16,14 +16,14 @@ import csv
 import json
 from collections import defaultdict
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("04_reuse_comparison")
 
 
-def load_json(name: str):
-    return json.loads((artifact(name)).read_text(encoding="utf-8"))
+def load_json(path: Path):
+    return json.loads((path).read_text(encoding="utf-8"))
 
 
 def load_lines(name: str) -> list[dict]:
@@ -33,8 +33,8 @@ def load_lines(name: str) -> list[dict]:
 
 def compute() -> dict:
     """Build the (repository, reusing publication) table and its overlaps."""
-    selection = set(load_json("selection.json")["repo_ids"])
-    forks = load_json("forks_classified.json")
+    selection = set(load_json(stage_data("01_descriptive_analytics") / "selection.json")["repo_ids"])
+    forks = load_json(stage_data("03_reuse_methods") / "forks_classified.json")
     implements = load_lines("implements.jsonl")
     mentions = load_lines("mentions.jsonl")
     cited_path = DATA / "openalex_cited_by.jsonl"
@@ -68,7 +68,7 @@ def compute() -> dict:
             repos[row["repo_id"]]["changed_forks"].add(row["fork_owner"])
 
     WAYS = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
-    with (artifact("reuse_matrix.csv")).open("w", encoding="utf-8", newline="") as handle:
+    with ((stage_data("04_reuse_comparison") / "reuse_matrix.csv")).open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["repo_id", "publication_id", *WAYS])
         for (repo_id, pub_id), flags in sorted(reuse_pairs.items()):

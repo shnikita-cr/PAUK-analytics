@@ -16,7 +16,7 @@ import json
 import re
 from collections import defaultdict
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("08_research_paper")
@@ -42,7 +42,7 @@ def main() -> None:
     ownership = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
     by_id = {row["id"]: row for row in ownership}
     mongo_repos = {row["id"]: row for row in load("repositories")}
-    selection = set(json.loads((artifact("selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 
     def label_of(row: dict) -> str:
         return f"{row['owner']}/{row['name']}"
@@ -134,7 +134,7 @@ def main() -> None:
     ):
         lines += list_section(title, rows)
 
-    path = artifact("appendix.md")
+    path = (stage_data("08_research_paper") / "appendix.md")
     path.write_text("\n".join(lines), encoding="utf-8")
     print(f"appendix -> {path} ({len(lines)} lines)")
     print(f"  IMPLEMENTS: {len(ownership)} -> ITMO {len(selected)} -> no forks {len(without_forks)} -> selected {len(selection)}")

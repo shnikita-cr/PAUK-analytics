@@ -76,7 +76,7 @@ CELLS = [
 
     ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "config.toml").exists())
     sys.path.insert(0, str(ROOT / "analysis" / "common"))
-    from config import TABLES, artifact, stage_data
+    from config import TABLES, stage_data
     DATA = TABLES
     OUT = stage_data("08_research_paper")
 
@@ -254,7 +254,7 @@ CELLS = [
         show_table(title, extended, enriched)
 
 
-    selection = jload(artifact("selection.json"))
+    selection = jload((stage_data("01_descriptive_analytics") / "selection.json"))
     sel_ids = set(selection["repo_ids"])
     owner_basis = selection.get("owner_basis", {})
 
@@ -268,10 +268,10 @@ CELLS = [
     person_departments = jlines(DATA / "person_departments.jsonl")
     publications = {row["id"]: row for row in jlines(DATA / "publications.jsonl")}
     cited_by = jlines(DATA / "openalex_cited_by.jsonl")
-    forks = jload(artifact("forks_classified.json"))
-    pypi_names = jload(artifact("pypi_names.json"))
-    code_hits = jlines(artifact("code_downstream.jsonl"))
-    audit = jload(artifact("pipeline-audit.json"))
+    forks = jload((stage_data("03_reuse_methods") / "forks_classified.json"))
+    pypi_names = jload((stage_data("03_reuse_methods") / "pypi_names.json"))
+    code_hits = jlines((stage_data("03_reuse_methods") / "code_downstream.jsonl"))
+    audit = jload((stage_data("01_descriptive_analytics") / "pipeline-audit.json"))
     matrix = compute()
 
     owners = {

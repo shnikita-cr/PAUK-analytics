@@ -17,14 +17,14 @@ import statistics
 from collections import Counter, defaultdict
 
 import matplotlib
-from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
+from config import ROOT, TABLES, stage_data  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("08_research_paper")
-FIG = artifact("figures")
+FIG = (stage_data("08_research_paper") / "figures")
 FIG.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(ROOT / "analysis" / "04_reuse_comparison"))
@@ -57,8 +57,8 @@ WAYS_RU = {
 }
 
 
-def load_json(name: str):
-    return json.loads((artifact(name)).read_text(encoding="utf-8")) if (artifact(name)).exists() else None
+def load_json(path: Path):
+    return json.loads((path).read_text(encoding="utf-8")) if (path).exists() else None
 
 
 def load_lines(name: str) -> list[dict]:
@@ -71,7 +71,7 @@ def load_lines(name: str) -> list[dict]:
 def funnel() -> list[tuple[str, int]]:
     ownership = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
     itmo = sum(1 for row in ownership if row["is_itmo"])
-    gates = json.loads((artifact("selection-funnel.json")).read_text(encoding="utf-8"))
+    gates = json.loads(((stage_data("01_descriptive_analytics") / "selection-funnel.json")).read_text(encoding="utf-8"))
     reasons = Counter(row["reason"] for row in gates if not row["included"])
     return [
         ("репозитории, связанные с публикациями", len(ownership)),
@@ -179,7 +179,7 @@ def plot_teams(strength, h_lists, name_of, path):
 
 def downstream_rows() -> list[dict]:
     rows = []
-    for rec in (artifact("code_downstream.jsonl")).read_text(encoding="utf-8").splitlines():
+    for rec in ((stage_data("03_reuse_methods") / "code_downstream.jsonl")).read_text(encoding="utf-8").splitlines():
         r = json.loads(rec)
         ext = set()
         for v in r["queries"].values():
@@ -190,8 +190,8 @@ def downstream_rows() -> list[dict]:
 
 def main() -> None:
     steps = funnel()
-    forks = load_json("forks_classified.json")
-    snapshot = load_json("pipeline-audit.json")["snapshot_date"]
+    forks = load_json(stage_data("03_reuse_methods") / "forks_classified.json")
+    snapshot = load_json(stage_data("01_descriptive_analytics") / "pipeline-audit.json")["snapshot_date"]
     res = reuse_matrix.compute()
     ways = res["ways"]
     per_way = {c: sum(1 for r in res["repos"].values() if r.get(c)) for c in ways}
@@ -240,7 +240,7 @@ def main() -> None:
             name_of[row["id"]] = url.split("github.com/", 1)[1].removesuffix(".git")
     plot_teams(strength, h_lists, name_of, FIG / "teams.png")
 
-    ds_path = artifact("code_downstream.jsonl")
+    ds_path = (stage_data("03_reuse_methods") / "code_downstream.jsonl")
     ds_rows = downstream_rows() if ds_path.exists() else []
     if ds_rows:
         plot_downstream(ds_rows, FIG / "downstream.png")
@@ -389,8 +389,8 @@ def main() -> None:
     ]
 
     text = "\n".join(L) + "\n"
-    (artifact("report_interim.md")).write_text(text, encoding="utf-8")
-    print("записано:", artifact("report_interim.md"))
+    ((stage_data("08_research_paper") / "report_interim.md")).write_text(text, encoding="utf-8")
+    print("записано:", (stage_data("08_research_paper") / "report_interim.md"))
     print("figures:", sorted(p.name for p in FIG.glob("*.png")))
 
 

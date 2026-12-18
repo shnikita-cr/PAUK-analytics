@@ -25,26 +25,30 @@ Data and local instructions stay out of git.
 
 ## Local use
 
-Install project dependencies with `uv sync`. The one-time layout migration is
-`uv run python migrate_layout.py`. It moves saved data, converts the compact
-CSV tables to Parquet, creates relational Parquet tables from saved query
-projections, and moves superseded paths into `tmp/layout-backup/`.
-The original JSONL graph snapshot remains available.
-
-Use `uv run jupyter lab` and run the descriptive notebooks in numeric order.
-For local database restore, see docs/local-data.md. To capture queries after
-restoring a local snapshot:
+Install dependencies with `uv sync`. Fill `.env` using `.env.example`.
+Connection settings have no Python defaults. Set `NEO4J_SNAPSHOT` and
+`MONGO_SNAPSHOT` to the actual restored dump identifiers.
 
 ```bash
-uv run python analysis/01_descriptive_analytics/dump_queries.py --snapshot <snapshot-id>
+uv run python export_data.py --source neo4j
+uv run python export_data.py --source neo4j --stage 01_descriptive_analytics
+uv run python export_data.py --source neo4j --query common/nodes/Person
+uv run python export_data.py --source mongo
 ```
 
-Choose a unique snapshot ID for the restored dump. The cache key includes
-profile, database, snapshot, query and parameters. Configuration is in
-config.toml; credentials come from .env. The query export captures saved query
-tables; preparing additional compact analytical tables is a separate step.
-The prior compact CSV tables are converted during migration.
+Use `--refresh` only for an unchanged restored snapshot; use a new snapshot ID
+for a different dump. The Neo4j cache is isolated by URI, database, snapshot,
+query text and parameters. Named Cypher files are under `queries/`.
+The full export includes all node labels and relationship types through the
+`All.cypher` queries, with complete property maps. Full Parquet tables keep
+property maps as JSON strings. Existing analytical projections have a separate
+schema and are not overwritten by an export.
 
-The existing GitHub and OpenAlex scripts retain their algorithms. New network
-requests are subject to the research instructions. Do not query the running
-PAUK service.
+Existing notebooks continue to read the previously prepared analytical tables.
+To activate a new projection export, first move the existing files directly
+under `data/tables/` and `data/source/neo4j/pauk/` to a backup location, then
+run `uv run python activate_snapshot.py`. OpenAlex enrichment and other
+stage-specific tables must be regenerated for the new snapshot.
+
+Use `uv run jupyter lab` and run descriptive notebooks in numeric order.
+Do not query the running PAUK service. Use only a restored local database.

@@ -6,34 +6,18 @@ handling of rate limits live in one place.
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
 import time
 
 import requests
-from config import GITHUB, ROOT  # noqa: E402
-from dotenv import load_dotenv
+from config import GITHUB  # noqa: E402
+from settings import optional
+from cache import cached as disk_cached
 
 API = "https://api.github.com"
 CACHE = GITHUB / "cache"
 CACHE.mkdir(parents=True, exist_ok=True)
 
-load_dotenv(ROOT / ".env")
-
-
-def _cli_token() -> str:
-    """Reuse the token from an authenticated `gh` session when the env is empty."""
-    try:
-        result = subprocess.run(
-            ["gh", "auth", "token"], capture_output=True, text=True, timeout=15, check=False
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return result.stdout.strip() if result.returncode == 0 else ""
-
-
-TOKEN = os.environ.get("GITHUB_TOKEN", "").strip() or _cli_token()
+TOKEN = optional("GITHUB_TOKEN")
 
 session = requests.Session()
 session.headers.update({
@@ -95,11 +79,7 @@ def get(url: str, params: dict | None = None, attempts: int = 4) -> tuple[int, o
 def cached(key: str, fetch):
     """Fetch once, keep the payload on disk, and reuse it on later runs."""
     path = CACHE / f"{key}.json"
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
-    payload = fetch()
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    return payload
+    return disk_cached(path, fetch)
 
 
 def paged(

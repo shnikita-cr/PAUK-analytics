@@ -15,11 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
-import os
 import re
 
 from config import TABLES  # noqa: E402
-from neo4j import GraphDatabase
+from neo4j_client import query as graph_query
 from openalex import API, API_KEY, MAILTO, cached_get  # noqa: E402
 
 # Importing `openalex` also loads the repository .env, which carries NEO4J_*
@@ -36,17 +35,8 @@ OPENALEX_ID = re.compile(r"^A\d+$")
 
 def graph_person_ids() -> dict[str, list[str]]:
     """Map every OpenAlex id in the graph to the person ids that carry it."""
-    driver = GraphDatabase.driver(
-        os.environ.get("NEO4J_URI", "bolt://localhost:7687"),
-        auth=(os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", "")),
-    )
-    query = (
-        "MATCH (p:Person) WHERE p.openalex_id IS NOT NULL "
-        "RETURN p.id AS person_id, p.openalex_id AS openalex_id"
-    )
-    with driver.session() as session:
-        rows = [dict(record) for record in session.run(query)]
-    driver.close()
+    query = "01_descriptive_analytics/extract/openalex_person_ids"
+    rows = graph_query(query)["rows"]
     grouped: dict[str, list[str]] = {}
     skipped = 0
     for row in rows:

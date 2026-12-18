@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("06_statistical_validation")
@@ -31,13 +31,13 @@ def pct(num: int, den: int) -> str:
 
 
 def main() -> None:
-    sel = json.loads((artifact("selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
     basis = sel.get("owner_basis", {})
     broad = set(sel["repo_ids"])
     strict = {rid for rid in broad if basis.get(rid) != "login_or_profile"}
     weak = broad - strict
 
-    forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))
+    forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
     changed = {f["repo_id"] for f in forks if f["category"] in ("derivative", "modified", "contribution")}
 
     mentions = jlines(DATA / "mentions.jsonl")
@@ -48,7 +48,7 @@ def main() -> None:
     for r in cited:
         cited_repos |= set(r.get("source_repos") or [])
 
-    ds = jlines(artifact("code_downstream.jsonl"))
+    ds = jlines((stage_data("03_reuse_methods") / "code_downstream.jsonl"))
     hit = set()
     for row in ds:
         ext = set()
@@ -82,7 +82,7 @@ def main() -> None:
     for r in rows:
         lines.append("| " + " | ".join(str(x) for x in r) + " |")
     lines += ["", "Вывод: исключение 13 репозиториев `login_or_profile` почти не меняет доли по сигналам; различия укладываются в 1-2 репозитория, кроме code search (доля чуть выше в малой группе). Основные выводы отчёта от этого правила не зависят.", ""]
-    out = artifact("sensitivity.md")
+    out = (stage_data("06_statistical_validation") / "sensitivity.md")
     out.write_text("\n".join(lines), encoding="utf-8")
     print("written:", out)
     for r in rows:

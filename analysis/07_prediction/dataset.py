@@ -16,13 +16,13 @@ import json
 from collections import Counter, defaultdict
 from datetime import date
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("07_prediction")
 
-PANEL_PATH = artifact("panel.json")
-FORKS_PATH = artifact("forks_classified.json")
+PANEL_PATH = (stage_data("03_reuse_methods") / "panel.json")
+FORKS_PATH = (stage_data("03_reuse_methods") / "forks_classified.json")
 OWNERSHIP_PATH = DATA / "repo_ownership.json"
 PUBLICATIONS_PATH = DATA / "publications.jsonl"
 IMPLEMENTS_PATH = DATA / "implements.jsonl"
@@ -37,9 +37,9 @@ FORKS_BY_REPO_PATH = DATA / "forks_by_repo.json"
 GRAPH_PROFILES_PATH = DATA / "graph_profiles.jsonl"
 GITHUB_PROFILES_PATH = DATA / "github_profiles.jsonl"
 STAR_HISTORY_PATH = DATA / "star_history.json"
-CSV_PATH = artifact("analytics_dataset.csv")
-PREDICTIVE_PATH = artifact("analytics_dataset_predictive.csv")
-README_PATH = artifact("analytics_dataset.md")
+CSV_PATH = (stage_data("07_prediction") / "analytics_dataset.csv")
+PREDICTIVE_PATH = (stage_data("07_prediction") / "analytics_dataset_predictive.csv")
+README_PATH = (stage_data("07_prediction") / "analytics_dataset.md")
 
 CHANGED = frozenset({"derivative", "modified", "contribution"})
 INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})

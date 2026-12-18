@@ -11,11 +11,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
-import os
 
-import pymongo
+from mongo import documents
 from config import TABLES  # noqa: E402
-from neo4j import GraphDatabase
+from neo4j_client import query as graph_query
+from settings import required
 
 DATA = TABLES
 DATA.mkdir(parents=True, exist_ok=True)
@@ -29,14 +29,11 @@ def dump(name: str, rows: list[dict]) -> None:
     print(f"{name}: {len(rows)} rows -> {path}")
 
 
-def mongo_rows(db, name: str, projection: dict, query: dict | None = None) -> list[dict]:
-    return list(db[name].find(query or {}, projection))
+def mongo_rows(name: str, projection: dict, query: dict | None = None) -> list[dict]:
+    return documents(name, projection=projection, filter_=query, offline=False)
 
 
-mongo = pymongo.MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=15000)
-db = mongo[os.environ.get("MONGO_DB", "pauk_2026_09_21")]
-
-repos = mongo_rows(db, "repositories", {
+repos = mongo_rows("repositories", {
     "_id": 0, "id": 1, "name": 1, "url": 1, "owner_login": 1, "is_fork": 1,
     "forks_num": 1, "stars_num": 1, "language": 1, "archived": 1, "description": 1,
     "contributors": 1, "publication_ids": 1, "cited_urls": 1, "last_updated": 1,
@@ -44,18 +41,18 @@ repos = mongo_rows(db, "repositories", {
 })
 dump("repositories", repos)
 
-persons = mongo_rows(db, "persons", {
+persons = mongo_rows("persons", {
     "_id": 0, "id": 1, "name_en": 1, "name_raw": 1, "emails": 1, "department_ids": 1,
 })
 dump("persons", persons)
 
-pubs = mongo_rows(db, "publications", {
+pubs = mongo_rows("publications", {
     "_id": 0, "id": 1, "year": 1, "title": 1, "doi": 1, "has_code": 1,
     "publication_date": 1,
 })
 dump("publications", pubs)
 
-links = list(db.repo_links.find({}, {"_id": 0, "publication_id": 1, "links": 1}))
+links = documents("repo_links", projection={"_id": 0, "publication_id": 1, "links": 1}, offline=False)
 flat = []
 for row in links:
     for link in row.get("links") or []:
@@ -67,57 +64,38 @@ for row in links:
         })
 dump("repo_links", flat)
 
-profiles = list(db.github_profiles.find({}, {"_id": 0}))
+profiles = documents("github_profiles", projection={"_id": 0}, offline=False)
 dump("github_profiles", profiles)
 
-driver = GraphDatabase.driver(
-    os.environ.get("NEO4J_URI", "bolt://neo4j:7687"),
-    auth=(os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", "")),
-)
 
 
 def graph_rows(query: str, **params) -> list[dict]:
-    with driver.session() as session:
-        return [dict(record) for record in session.run(query, **params)]
+    return graph_query(query, parameters=params)["rows"]
 
 
 graph_repos = graph_rows(
-    """
-    MATCH (r:Repository)
-    OPTIONAL MATCH (r)-[:OWNED_BY]->(g:GitHubProfile)
-    RETURN r.id AS id, r.url AS url, r.created_at AS created_at,
-           r.last_updated AS last_updated, r.forks_num AS forks_num,
-           r.stars_num AS stars_num, r.is_fork AS is_fork, r.language AS language,
-           r.archived AS archived, g.login AS owner_login, g.type AS owner_type
-    """
+    '01_descriptive_analytics/extract/graph_repositories'
 )
 dump("graph_repositories", graph_repos)
 
 graph_persons = graph_rows(
-    "MATCH (p:Person) WHERE p.github IS NOT NULL RETURN p.id AS id, p.github AS github"
+    '01_descriptive_analytics/extract/graph_persons_github'
 )
 dump("graph_persons_github", graph_persons)
 
 graph_profiles = graph_rows(
-    "MATCH (g:GitHubProfile) RETURN g.login AS login, g.type AS type, "
-    "g.company AS company, g.location AS location, g.name AS name"
+    '01_descriptive_analytics/extract/graph_profiles'
 )
 dump("graph_profiles", graph_profiles)
 
 implements = graph_rows(
-    "MATCH (r:Repository)-[:IMPLEMENTS]->(p:Publication) "
-    "RETURN r.id AS repo_id, p.id AS publication_id, p.year AS year"
+    '01_descriptive_analytics/extract/implements'
 )
 dump("implements", implements)
 
 mentions = graph_rows(
-    "MATCH (p:Publication)-[m:MENTIONS_LINK]->(x) "
-    "RETURN p.id AS publication_id, x.id AS target_id, labels(x)[0] AS target_label, "
-    "m.is_relevant AS is_relevant, m.classification_status AS classification_status, "
-    "m.llm_confidence AS llm_confidence, m.llm_reason AS llm_reason, "
-    "m.candidate_urls AS candidate_urls, m.context AS context, m.page_number AS page_number"
+    '01_descriptive_analytics/extract/mentions'
 )
 dump("mentions", mentions)
 
-print("mongo db:", db.name)
-driver.close()
+print("mongo db:", required("MONGO_DB"))

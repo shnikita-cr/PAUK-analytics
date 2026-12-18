@@ -7,20 +7,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
-TABLES = ROOT / CONFIG["paths"]["tables"]
-NEO4J = ROOT / CONFIG["paths"]["neo4j"]
-MONGO = ROOT / CONFIG["paths"]["mongo"]
-GITHUB = ROOT / CONFIG["paths"]["github"]
-OPENALEX = ROOT / CONFIG["paths"]["openalex"]
+DATA = ROOT / "data"
+TABLES = DATA / "tables"
+NEO4J = DATA / "source" / "neo4j"
+MONGO = DATA / "source" / "mongo"
+GITHUB = DATA / "source" / "github"
+OPENALEX = DATA / "source" / "openalex"
 
 
 def stage_data(stage: str) -> Path:
-    return ROOT / "data" / stage
-
-
-def artifact(name: str) -> Path:
-    """Resolve a named cross-stage result."""
-    return ROOT / CONFIG["artifacts"][name]
+    return DATA / stage
 
 
 NODE_LABELS = frozenset(['Person', 'Repository', 'Publication', 'Department', 'GitHubProfile', 'LinkCandidate', 'Organization'])

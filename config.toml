@@ -1,37 +1,4 @@
-[paths]
-tables = "data/tables"
-neo4j = "data/source/neo4j"
-mongo = "data/source/mongo"
-github = "data/source/github"
-openalex = "data/source/openalex"
-
-[neo4j.pauk]
-uri = "bolt://localhost:7687"
-database = "neo4j"
-password_env = "NEO4J_PASSWORD"
-
-[artifacts]
-"_downstream.log" = "data/03_reuse_methods/_downstream.log"
-"analytics_dataset.csv" = "data/07_prediction/analytics_dataset.csv"
-"analytics_dataset.md" = "data/07_prediction/analytics_dataset.md"
-"analytics_dataset_predictive.csv" = "data/07_prediction/analytics_dataset_predictive.csv"
-"appendix.md" = "data/08_research_paper/appendix.md"
-"code_downstream.jsonl" = "data/03_reuse_methods/code_downstream.jsonl"
-"dependents_all.json" = "data/03_reuse_methods/dependents_all.json"
-"fedot_dependents.json" = "data/03_reuse_methods/fedot_dependents.json"
-"fedot_family_github.json" = "data/03_reuse_methods/fedot_family_github.json"
-"figures" = "data/08_research_paper/figures"
-"forks.csv" = "data/08_research_paper/forks.csv"
-"forks_classified.json" = "data/03_reuse_methods/forks_classified.json"
-"issue_pauk.md" = "data/08_research_paper/issue_pauk.md"
-"panel.json" = "data/03_reuse_methods/panel.json"
-"pipeline-audit.json" = "data/01_descriptive_analytics/pipeline-audit.json"
-"pypi_names.json" = "data/03_reuse_methods/pypi_names.json"
-"report_interim.md" = "data/08_research_paper/report_interim.md"
-"report_questions.md" = "data/08_research_paper/report_questions.md"
-"report_tables.md" = "data/08_research_paper/report_tables.md"
-"reuse_matrix.csv" = "data/04_reuse_comparison/reuse_matrix.csv"
-"selection-funnel.json" = "data/01_descriptive_analytics/selection-funnel.json"
-"selection.json" = "data/01_descriptive_analytics/selection.json"
-"sensitivity.md" = "data/06_statistical_validation/sensitivity.md"
-"summary.json" = "data/08_research_paper/summary.json"
+# Research parameters only.
+[visualization]
+dpi = 190
+savefig_dpi = 300

@@ -15,14 +15,14 @@ import json
 from collections import Counter
 from datetime import datetime
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("08_research_paper")
 
-forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))
-panel = json.loads((artifact("panel.json")).read_text(encoding="utf-8"))
-selection = set(json.loads((artifact("selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
+panel = json.loads(((stage_data("03_reuse_methods") / "panel.json")).read_text(encoding="utf-8"))
+selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 forks = [row for row in forks if row["repo_id"] in selection]
 repos_meta = {
     row["repo_id"]: row
@@ -73,7 +73,7 @@ summary = {
     "events_by_year": dict(sorted(Counter(f["fork_year"] for f in derivative if f["fork_year"]).items())),
     "forks_by_year": dict(sorted(Counter(f["fork_year"] for f in forks if f["fork_year"]).items())),
 }
-(artifact("summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+((stage_data("08_research_paper") / "summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
 
 lines = []
 lines.append("# Анализ форков научных репозиториев ИТМО\n")
@@ -134,7 +134,7 @@ for row in sorted(positives, key=lambda p: (p["repo"], p["year"])):
     lines.append(f"| {row['repo']} | {row['year']} | {row['forks']} | да |")
 
 # Fork-level CSV with the source records.
-with (artifact("forks.csv")).open("w", encoding="utf-8", newline="") as fh:
+with ((stage_data("08_research_paper") / "forks.csv")).open("w", encoding="utf-8", newline="") as fh:
     writer = csv.writer(fh)
     writer.writerow([
         "upstream", "fork", "fork_owner", "category", "independence", "ahead_by",
@@ -150,7 +150,7 @@ with (artifact("forks.csv")).open("w", encoding="utf-8", newline="") as fh:
             fork["first_own_commit"], fork["category_reason"], fork["independence_reason"],
         ])
 
-(artifact("report_tables.md")).write_text("\n".join(lines), encoding="utf-8")
+((stage_data("08_research_paper") / "report_tables.md")).write_text("\n".join(lines), encoding="utf-8")
 
 # Lag distributions.
 lags = []

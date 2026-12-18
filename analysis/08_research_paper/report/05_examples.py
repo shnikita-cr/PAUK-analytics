@@ -12,12 +12,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
 import json
 
-from config import TABLES, artifact, stage_data  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
 OUT = stage_data("08_research_paper")
-selection = set(json.loads((artifact("selection.json")).read_text(encoding="utf-8"))["repo_ids"])
-forks = [f for f in json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
+selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+forks = [f for f in json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
 
 print("--- unavailable (404) ---")
 for f in [f for f in forks if f["status"] == 404][:5]:
