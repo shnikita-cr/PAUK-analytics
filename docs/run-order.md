@@ -1,34 +1,43 @@
 # Run order
 
-How to reproduce the analysis from local database dumps. The first cell of every
-notebook carries its own command: `uv run jupyter execute <path> --inplace`.
+How to reproduce the analysis from the local database dumps. The first cell of every
+notebook carries its own command: `PYTHONUTF8=1 uv run jupyter execute <path> --inplace`.
+
+Notebook files are UTF-8. On Windows with a non-UTF-8 default code page, `jupyter
+execute` reads them in the system code page and fails on Cyrillic text, so the
+command sets `PYTHONUTF8=1` to force UTF-8. On a UTF-8 system the prefix is
+harmless and the command runs as it is.
 
 ## 1. Prepare the local databases
 
-Fill `.env` from `.env.example` and set `NEO4J_SNAPSHOT` and `MONGO_SNAPSHOT` to
+Copy `.env.example` to `.env` and set `NEO4J_SNAPSHOT` and `MONGO_SNAPSHOT` to
 the restored dump identifiers (see `README.md`). Start the containers with
-`docker compose up -d` and restore the dumps with `docs/local-data.md`.
+`docker compose up -d`, then restore the dumps as `docs/local-data.md` describes.
 
 ## 2. Export from the databases
 
-Run the export before any notebook. The stage export fills the query cache that
-the notebooks and `extract.py` read.
+Run both exports before the notebooks. `export_data.py` runs the Cypher files
+under `queries/` and saves every result under the active snapshot, so the
+notebooks read the newest capture and need no live connection.
 
 ```bash
 uv run python export_data.py --source neo4j
 uv run python export_data.py --source neo4j --stage 01_descriptive_analytics
-uv run python export_data.py --source mongo
 ```
 
-- `--source neo4j` runs `queries/common/**`, writes `snapshot/exports/common/**`
+- `--source neo4j` runs `queries/common/**` and writes `snapshot/exports/common/**`
   and the full `data/tables/<hash>/<database>/<snapshot>/full/` tables.
-- `--stage 01_descriptive_analytics` runs `queries/01_descriptive_analytics/**`,
-  writes `snapshot/exports/01_descriptive_analytics/**`, `snapshot/manifest.json`
+- `--stage 01_descriptive_analytics` runs `queries/01_descriptive_analytics/**`
+  and writes `snapshot/exports/01_descriptive_analytics/**`, `snapshot/manifest.json`
   and the analytical tables `data/tables/node_*.parquet` and
-  `data/tables/*.parquet` listed in `export_data.py::TABLE_QUERIES`.
-- `--source mongo` caches every collection of `MONGO_DB`.
+  `data/tables/*.parquet` that `export_data.py::TABLE_QUERIES` names.
 
-`snapshot` means
+The MongoDB side needs no separate export here: `extract.py` in the next section
+caches the collections and the fields it reads. `export_data.py --source mongo`
+copies every collection of `MONGO_DB` whole; keep it for the case when a later
+step needs a collection in full.
+
+Here `snapshot` stands for
 `data/source/neo4j/<sha256(NEO4J_URI)>/<NEO4J_DATABASE>/<NEO4J_SNAPSHOT>/`.
 
 ## 3. Stages
@@ -131,12 +140,12 @@ No notebooks. `sensitivity.py` writes
 ## Cross-folder artifacts
 
 `analysis/03_reuse_methods/classify.py` is the only script that writes into another
-stage folder. Its `data/01_descriptive_analytics/selection.json` is read by
+stage folder. It writes `data/01_descriptive_analytics/selection.json`, and
 `04_reuse_comparison/split.py`, `04_reuse_comparison/reuse_matrix.py`,
 `06_statistical_validation/sensitivity.py`, `03_reuse_methods/imports_deps/01_pypi_names.py`,
 `03_reuse_methods/imports_deps/02_downstream.py`, `08_research_paper/issue.py`, the
 stage 08 report scripts `01`, `02`, `04`, `05`, `06`, `08` and
-`pauk_scientific_answers.ipynb`. `selection-funnel.json` is read by
-`report/07_interim.py`.
+`pauk_scientific_answers.ipynb` read it. `report/07_interim.py` reads
+`selection-funnel.json`.
 
 `analysis/07_5_graph_visualization/` is empty.
