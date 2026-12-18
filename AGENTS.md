@@ -31,22 +31,26 @@ Several studies may live here, each with its own scripts and data.
 ## Wording
 
 - The words «канал», «свидетельство», «вердикт», the participles «изменённые»
-  and «подтверждённые» in any form, their English equivalents "channel",
-  "evidence" and "verdict", and the long dashes «—» and «–» do not appear in
-  anything we write: chat answers, docstrings, comments, notebook text, report
-  lines, issue drafts. Say «способ», «проверка», «проверенные», «исходные
-  записи», «label», «check», «note». The words «потребитель»/"consumer" and
-  «популяция»/"population" are out too (this is not biology): a project or
+  and «подтверждённые», the participle «проверенная» in any form, and the word
+  «проекция» do not appear in anything we write: chat answers, docstrings,
+  comments, notebook text, report lines, issue drafts. The English equivalents
+  "channel", "evidence", "verdict" and "projection" are out too, along with the
+  long dashes «—» and «–». Say «способ», «проверка», «исходные записи», «label»,
+  «check», «note». Call a graph built from selected edges a «граф» or «сеть», and
+  a saved query result a «результат запроса». The words «потребитель»/"consumer"
+  and «популяция»/"population" are out too (this is not biology): a project or
   paper that reuses code is «заимствующий проект» / downstream, the set of
   repositories under study is «выборка» / selection. The borrowed word
   «харнесс» and its English spelling "harness" are out, and so is «обвязка»:
   say «среда» or name the concrete component. Replace a long dash with a colon,
   a comma, a semicolon or a plain hyphen.
+- Write in the active voice. A passive construction, such as «таблица
+  записывается скриптом», becomes an active one: «скрипт пишет таблицу».
 - Names taken from the source data stay as they are: `membership_evidence` and
   `llm_verdict` are graph field names, dumps and queries that print them keep
   the spelling.
 - Before calling work done, check the changed files:
-  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|харнесс|harness|обвязк|—|–|изменённ|подтверждённ"`
+  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|харнесс|harness|обвязк|проекц|projection|—|–|изменённ|подтверждённ|проверенн"`
   must find nothing, this file excepted.
 - Numeric comparisons go in tables, never in prose. Fill-rate tables use the
   columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is
