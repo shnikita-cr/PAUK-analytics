@@ -8,10 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'analysis' / 'common'))
 from cache import digest, write_json
 from config import ROOT, TABLES, table_filename
+from data import save_full_table
 from neo4j_client import query, snapshot_directory
 from settings import required
-
-from data import save_full_table
 
 # Analytical table per exported query: query path to (result index, table name).
 TABLE_QUERIES = {f"shared/fields/{label}.cypher": (1, label) for label in (
@@ -54,8 +53,9 @@ def main() -> None:
             parser.error('Query and stage apply only to Neo4j')
         from urllib.parse import urlsplit
 
-        from mongo import documents
         from pymongo import MongoClient
+
+        from mongo import documents
         uri, database = required('MONGO_URI'), required('MONGO_DB')
         if urlsplit(uri).hostname not in {"localhost", "127.0.0.1", "::1", "mongo"}:
             raise ValueError("Only local MongoDB is permitted")

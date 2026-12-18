@@ -12,8 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
 from textwrap import dedent
 
 import nbformat
-from config import ROOT, stage_data  # noqa: E402
 from nbclient import NotebookClient
+
+from config import ROOT, stage_data  # noqa: E402
 
 OUT = stage_data("08_research_paper")
 NB = ROOT / "analysis" / "08_research_paper" / "pauk_scientific_answers.ipynb"

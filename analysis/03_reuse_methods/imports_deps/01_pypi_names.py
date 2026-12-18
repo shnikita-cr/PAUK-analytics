@@ -16,6 +16,7 @@ import json
 import re
 
 import requests
+
 from config import TABLES, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")

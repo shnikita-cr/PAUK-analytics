@@ -18,10 +18,12 @@ import csv
 from collections import defaultdict
 
 import matplotlib
+
 from config import GITHUB  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+
 from neo4j_client import query  # noqa: E402
 
 OUT_DIR = GITHUB / "cache" / "charts"

@@ -62,6 +62,23 @@ ignore = [
     "UP034",
 ]
 
+[tool.ruff.lint.isort]
+# The scripts put `analysis/common` on sys.path and import the helpers by bare
+# name. Ruff guesses whether a bare name is first party from the tree, so the
+# untracked `data/` folder once `data` existed as a directory changed the order
+# between a local tree and a fresh checkout. The list pins the classification.
+known-first-party = [
+    "cache",
+    "config",
+    "data",
+    "gh",
+    "graph_report",
+    "mongo",
+    "neo4j_client",
+    "openalex",
+    "settings",
+]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
