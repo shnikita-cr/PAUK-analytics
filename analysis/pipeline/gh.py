@@ -8,20 +8,39 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
 API = "https://api.github.com"
-TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
-CACHE = Path(__file__).resolve().parents[2] / "data" / "cache"
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / "data" / "cache"
 CACHE.mkdir(parents=True, exist_ok=True)
+
+load_dotenv(ROOT / ".env")
+
+
+def _cli_token() -> str:
+    """Reuse the token from an authenticated `gh` session when the env is empty."""
+    try:
+        result = subprocess.run(
+            ["gh", "auth", "token"], capture_output=True, text=True, timeout=15, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+TOKEN = os.environ.get("GITHUB_TOKEN", "").strip() or _cli_token()
 
 session = requests.Session()
 session.headers.update({
     "Accept": "application/vnd.github+json",
     "User-Agent": "pauk-fork-analysis",
+    "X-GitHub-Api-Version": "2026-03-10",
 })
 if TOKEN:
     session.headers["Authorization"] = f"Bearer {TOKEN}"
@@ -84,18 +103,20 @@ def cached(key: str, fetch):
     return payload
 
 
-def paged(url: str, params: dict | None = None, limit: int = 10) -> tuple[list[dict], int]:
+def paged(
+    url: str, params: dict | None = None, limit: int = 10, per_page: int = 100
+) -> tuple[list[dict], int]:
     """All pages of a list endpoint; returns (items, pages_read)."""
     items: list[dict] = []
     pages = 0
     page = 1
     while page <= limit:
-        status, payload = get(url, params={"per_page": 100, "page": page, **(params or {})})
+        status, payload = get(url, params={"per_page": per_page, "page": page, **(params or {})})
         pages += 1
         if status != 200 or not isinstance(payload, list):
             break
         items.extend(payload)
-        if len(payload) < 100:
+        if len(payload) < per_page:
             break
         page += 1
     return items, pages

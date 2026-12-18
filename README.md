@@ -4,16 +4,16 @@ Analytics and research on the PAUK project data: MongoDB and Neo4j dumps.
 
 ## Layout
 
-- `analysis/pipeline/`: reproducible build of the dataset — extraction,
-  classification, the fork panel and the dataset table.
-- `analysis/adhoc/`: scripts written for one moment — report tables, appendices,
-  issue drafts, commit-history and contact dumps, one-off checks. Scripts that
+- `analysis/pipeline/`: reproducible build of the dataset (extraction,
+  classification, the fork panel and the dataset table).
+- `analysis/adhoc/`: scripts written for one moment (report tables, appendices,
+  issue drafts, commit-history and contact dumps, one-off checks). Scripts that
   share a goal sit in a numbered subfolder (`report/`, `fedot/`); the rest stay
   in `analysis/adhoc/` without a number.
 - `analysis/notebooks/`: Jupyter notebooks for exploration and display.
 - `analysis/itmo_github_orgs.json`: ITMO organizations needed by `03` and `08`.
-- `data/`: intermediate data for the analysis — extracted `*.jsonl` plus `raw/`,
-  `cache/` and `out/`. Stays out of git.
+- `data/`: intermediate data for the analysis (extracted `*.jsonl` plus `raw/`,
+  `cache/` and `out/`). Stays out of git.
 - `compose.yml`: local MongoDB and Neo4j for the analysis.
 
 ## Local data

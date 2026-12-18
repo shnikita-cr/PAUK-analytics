@@ -1,0 +1,22 @@
+# Connection profiles for the graph exploration notebook.
+# Pick one with GRAPH = "<name>" in the notebook parameters cell.
+#
+# The password is read from the environment: NEO4J_PASSWORD by default, or the
+# variable named by `password_env`. The user comes from NEO4J_USER (default neo4j).
+# Export the project `.env` before you run:  set -a; . ./.env; set +a
+#
+# `cypher_dir` is relative to this file. Under it, `shared/` holds the queries
+# more than one notebook reads (overview, fields, relationships); `repositories/`
+# and `joins/` belong to eda_repositories and eda_joins. Graphs with the same
+# node and relationship structure share this tree, so a second university needs
+# only a new section here.
+
+[pauk]
+uri = "bolt://localhost:7687"
+database = "neo4j"
+cypher_dir = "queries"
+
+# [spbu]
+# uri = "bolt://localhost:7687"
+# database = "spbu"
+# cypher_dir = "queries"
