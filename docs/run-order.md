@@ -1,18 +1,19 @@
 # Run order
 
 How to reproduce the analysis from the local database dumps. The first cell of every
-notebook carries its own command: `PYTHONUTF8=1 uv run jupyter execute <path> --inplace`.
+notebook carries its own command: `uv run jupyter execute <path> --inplace`.
 
 Notebook files are UTF-8. On Windows with a non-UTF-8 default code page, `jupyter
-execute` reads them in the system code page and fails on Cyrillic text, so the
-command sets `PYTHONUTF8=1` to force UTF-8. On a UTF-8 system the prefix is
-harmless and the command runs as it is.
+execute` reads them in the system code page and fails on Cyrillic text, so `.env`
+sets `PYTHONUTF8=1`. Export the file before any command with
+`set -a; . ./.env; set +a`; on a UTF-8 system the setting changes nothing.
 
 ## 1. Prepare the local databases
 
 Copy `.env.example` to `.env` and set `NEO4J_SNAPSHOT` and `MONGO_SNAPSHOT` to
-the restored dump identifiers (see `README.md`). Start the containers with
-`docker compose up -d`, then restore the dumps as `docs/local-data.md` describes.
+the restored dump identifiers (see `README.md`). Export the file into the shell
+with `set -a; . ./.env; set +a`. Start the containers with `docker compose up -d`,
+then restore the dumps as `docs/local-data.md` describes.
 
 ## 2. Export from the databases
 
