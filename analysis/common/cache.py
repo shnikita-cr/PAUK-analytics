@@ -1,12 +1,9 @@
 """Atomic JSON cache shared by source clients."""
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from collections.abc import Callable
-from typing import TypeVar
-
-T = TypeVar("T")
 
 
 def digest(value: object) -> str:
@@ -26,7 +23,7 @@ def write_json(path: Path, value: object) -> None:
             temp.unlink(missing_ok=True)
 
 
-def cached(path: Path, fetch: Callable[[], T], *, refresh: bool = False, offline: bool = False) -> T:
+def cached[T](path: Path, fetch: Callable[[], T], *, refresh: bool = False, offline: bool = False) -> T:
     if path.is_file() and not refresh:
         return json.loads(path.read_text(encoding="utf-8"))
     if offline:

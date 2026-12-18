@@ -48,7 +48,7 @@ def main() -> None:
     for r in cited:
         cited_repos |= set(r.get("source_repos") or [])
 
-    ds = jlines((stage_data("03_reuse_methods") / "code_downstream.jsonl"))
+    ds = jlines(stage_data("03_reuse_methods") / "code_downstream.jsonl")
     hit = set()
     for row in ds:
         ext = set()

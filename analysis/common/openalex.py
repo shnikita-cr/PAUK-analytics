@@ -13,9 +13,9 @@ import json
 import time
 
 import requests
+from cache import cached
 from config import OPENALEX  # noqa: E402
 from settings import optional
-from cache import cached
 
 API = "https://api.openalex.org"
 MAILTO = optional("OPENALEX_MAILTO")

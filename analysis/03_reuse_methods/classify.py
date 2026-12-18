@@ -264,7 +264,7 @@ def main() -> None:
             "is_bot": is_bot,
         })
 
-    ((stage_data("01_descriptive_analytics") / "selection.json")).write_text(
+    (stage_data("01_descriptive_analytics") / "selection.json").write_text(
         json.dumps(
             {
                 "repo_ids": sorted(itmo_repos),
@@ -274,7 +274,7 @@ def main() -> None:
         ),
         encoding="utf-8",
     )
-    ((stage_data("03_reuse_methods") / "forks_classified.json")).write_text(json.dumps(forks, ensure_ascii=False, indent=1), encoding="utf-8")
+    (stage_data("03_reuse_methods") / "forks_classified.json").write_text(json.dumps(forks, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"selection repositories: {len(itmo_repos)}")
     print(f"forks: {len(forks)}")
     print("categories:", dict(Counter(f["category"] for f in forks)))
@@ -342,8 +342,8 @@ def main() -> None:
                 "target_contribution_next_year": int(bool(contributions)),
                 "target_pr_merged_next_year": int(bool(merged)),
             })
-    ((stage_data("03_reuse_methods") / "panel.json")).write_text(json.dumps(panel, ensure_ascii=False, indent=1), encoding="utf-8")
-    ((stage_data("01_descriptive_analytics") / "selection-funnel.json")).write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")
+    (stage_data("03_reuse_methods") / "panel.json").write_text(json.dumps(panel, ensure_ascii=False, indent=1), encoding="utf-8")
+    (stage_data("01_descriptive_analytics") / "selection-funnel.json").write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")
     positives = [p for p in panel if p["target_next_year"] == 1]
     print(f"panel rows: {len(panel)}; positive rows: {len(positives)}; repos with a positive year: {len({p['repo_id'] for p in positives})}")
 

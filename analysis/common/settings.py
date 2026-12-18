@@ -1,6 +1,6 @@
 """Connection settings from the repository dotenv file."""
-from dotenv import dotenv_values
 from config import ROOT
+from dotenv import dotenv_values
 
 
 def optional(name: str) -> str | None:
