@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from config import CONFIG, NEO4J, ROOT  # noqa: E402
-
 import hashlib
 import json
 import os
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from config import CONFIG, NEO4J, ROOT  # noqa: E402
 
 
 def query(

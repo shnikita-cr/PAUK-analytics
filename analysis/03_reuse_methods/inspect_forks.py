@@ -10,11 +10,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import artifact, stage_data  # noqa: E402
-
-
 import json
 from collections import Counter
+
+from config import artifact, stage_data  # noqa: E402
 
 OUT = stage_data("03_reuse_methods")
 forks = json.loads((artifact("forks_classified.json")).read_text(encoding="utf-8"))

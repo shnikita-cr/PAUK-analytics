@@ -10,9 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from config import CONFIG, NEO4J  # noqa: E402
-from neo4j_client import query  # noqa: E402
-
 from graph_queries import QUERIES
+from neo4j_client import query  # noqa: E402
 
 
 def main() -> None:

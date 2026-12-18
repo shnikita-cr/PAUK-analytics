@@ -12,13 +12,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import ROOT, TABLES  # noqa: E402
-
-
 import json
 import re
 from collections import Counter
 from urllib.parse import urlparse
+
+from config import ROOT, TABLES  # noqa: E402
 
 DATA = TABLES
 CATALOG = ROOT / "analysis" / "itmo_github_orgs.json"

@@ -12,14 +12,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
-
-
 import json
 import statistics
 from collections import Counter, defaultdict
 
 import matplotlib
+from config import ROOT, TABLES, artifact, stage_data  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402

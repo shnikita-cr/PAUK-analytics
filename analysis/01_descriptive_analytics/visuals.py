@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-from config import ROOT, TABLES, table_filename  # noqa: E402
-
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from config import ROOT, TABLES, table_filename  # noqa: E402
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
-
 
 DATA = TABLES
 COLORS = ("#1f77b4", "#0046ff", "#d97706", "#777777")

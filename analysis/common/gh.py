@@ -6,16 +6,13 @@ handling of rate limits live in one place.
 
 from __future__ import annotations
 
-from config import GITHUB, ROOT  # noqa: E402
-
-
 import json
 import os
 import subprocess
 import time
-from pathlib import Path
 
 import requests
+from config import GITHUB, ROOT  # noqa: E402
 from dotenv import load_dotenv
 
 API = "https://api.github.com"

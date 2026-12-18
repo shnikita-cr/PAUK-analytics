@@ -11,11 +11,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import TABLES  # noqa: E402
-
-
 import json
 from collections import Counter
+
+from config import TABLES  # noqa: E402
 
 DATA = TABLES
 

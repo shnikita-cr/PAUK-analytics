@@ -14,13 +14,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
-from config import GITHUB  # noqa: E402
-
 import csv
 import os
 from collections import defaultdict
 
 import matplotlib
+from config import GITHUB  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
