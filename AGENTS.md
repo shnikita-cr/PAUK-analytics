@@ -68,13 +68,11 @@ Several studies may live here, each with its own scripts and data.
 
 ## Layout
 
-- `analysis/pipeline/`: the reproducible build of the dataset; `analysis/adhoc/`:
-  scripts written for one moment (report tables, appendices, issue drafts, checks),
-  with the ones that share a goal in a numbered subfolder (`report/`, `fedot/`);
-  `analysis/notebooks/`: Jupyter notebooks for exploration and display.
-- `data/`: intermediate data for the analysis (extracted `*.jsonl` plus `raw/`,
-  `cache/`, `out/`), out of git.
-- `local-instructions/`: working notes, out of git.
+- `analysis/common/`: shared configuration and database/API helpers.
+- `analysis/01_descriptive_analytics/` through `analysis/08_research_paper/`: numbered research stages, including `07_5_graph_visualization/`.
+- `config.toml`: locations, Neo4j profiles and cross-stage artifacts.
+- `data/source/`: raw exports and caches; `data/tables/`: shared extracted tables; `data/<stage>/`: stage results. All data stays out of git.
+- `local-instructions/`: research instructions, out of git. Start with `00_Порядок_работы.md`.
 
 ## Working with code and data
 
@@ -101,9 +99,7 @@ Several studies may live here, each with its own scripts and data.
   `no-ai-slop` and `humanizer` skills before calling it done.
 - Linter: `ruff`, config in `pyproject.toml`. Before done:
   `uv run ruff check <changed files>`.
-- Run through `uv run`. Scripts using the GitHub API (`04_forks`, `05_compare`,
-  `06_prs`, `07_owners`, `10_corpus` in `analysis/pipeline/`; `02_dependents`
-  in `analysis/adhoc/fedot/`) need `GITHUB_TOKEN`.
+- Run through `uv run`. Scripts using the GitHub API in `analysis/03_reuse_methods/` need `GITHUB_TOKEN`.
 - Docker only inside Docker, no host-side npm.
 
 ## Data and server
