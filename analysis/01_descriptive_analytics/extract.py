@@ -12,8 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 
-from mongo import documents
 from config import TABLES  # noqa: E402
+from mongo import documents
 from neo4j_client import query as graph_query
 from settings import required
 

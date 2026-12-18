@@ -68,7 +68,7 @@ def compute() -> dict:
             repos[row["repo_id"]]["changed_forks"].add(row["fork_owner"])
 
     WAYS = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
-    with ((stage_data("04_reuse_comparison") / "reuse_matrix.csv")).open("w", encoding="utf-8", newline="") as handle:
+    with (stage_data("04_reuse_comparison") / "reuse_matrix.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["repo_id", "publication_id", *WAYS])
         for (repo_id, pub_id), flags in sorted(reuse_pairs.items()):

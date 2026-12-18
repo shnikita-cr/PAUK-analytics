@@ -1,6 +1,7 @@
 """Full graph tables derived from saved query rows."""
 import json
 from pathlib import Path
+
 from config import ROOT
 from neo4j_client import snapshot_directory
 

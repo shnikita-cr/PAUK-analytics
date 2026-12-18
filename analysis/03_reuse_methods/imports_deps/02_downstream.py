@@ -117,7 +117,7 @@ def main() -> None:
                                                    for r, o in v["repos"].items()]}
                                  for k, v in kinds.items()}})
 
-    with ((stage_data("03_reuse_methods") / "code_downstream.jsonl")).open("w", encoding="utf-8") as fh:
+    with (stage_data("03_reuse_methods") / "code_downstream.jsonl").open("w", encoding="utf-8") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     print("\nитоги по внешним заимствующим проектам (другие владельцы):")

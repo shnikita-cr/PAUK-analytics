@@ -73,7 +73,7 @@ summary = {
     "events_by_year": dict(sorted(Counter(f["fork_year"] for f in derivative if f["fork_year"]).items())),
     "forks_by_year": dict(sorted(Counter(f["fork_year"] for f in forks if f["fork_year"]).items())),
 }
-((stage_data("08_research_paper") / "summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+(stage_data("08_research_paper") / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
 
 lines = []
 lines.append("# Анализ форков научных репозиториев ИТМО\n")
@@ -134,7 +134,7 @@ for row in sorted(positives, key=lambda p: (p["repo"], p["year"])):
     lines.append(f"| {row['repo']} | {row['year']} | {row['forks']} | да |")
 
 # Fork-level CSV with the source records.
-with ((stage_data("08_research_paper") / "forks.csv")).open("w", encoding="utf-8", newline="") as fh:
+with (stage_data("08_research_paper") / "forks.csv").open("w", encoding="utf-8", newline="") as fh:
     writer = csv.writer(fh)
     writer.writerow([
         "upstream", "fork", "fork_owner", "category", "independence", "ahead_by",
@@ -150,7 +150,7 @@ with ((stage_data("08_research_paper") / "forks.csv")).open("w", encoding="utf-8
             fork["first_own_commit"], fork["category_reason"], fork["independence_reason"],
         ])
 
-((stage_data("08_research_paper") / "report_tables.md")).write_text("\n".join(lines), encoding="utf-8")
+(stage_data("08_research_paper") / "report_tables.md").write_text("\n".join(lines), encoding="utf-8")
 
 # Lag distributions.
 lags = []

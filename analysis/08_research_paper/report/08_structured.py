@@ -74,7 +74,7 @@ def T(headers: list[str], rows: list[list[object]]) -> list[str]:
 
 
 def gather() -> dict:
-    sel = jload((stage_data("01_descriptive_analytics") / "selection.json"))
+    sel = jload(stage_data("01_descriptive_analytics") / "selection.json")
     sel_ids = set(sel["repo_ids"])
     repos = jlines(DATA / "graph_repositories.jsonl")
     repo = {r["id"]: r for r in repos}
@@ -84,10 +84,10 @@ def gather() -> dict:
     mentions = jlines(DATA / "mentions.jsonl")
     auth = jlines(DATA / "authored.jsonl")
     cited = jlines(DATA / "openalex_cited_by.jsonl")
-    forks = jload((stage_data("03_reuse_methods") / "forks_classified.json"))
-    pypi = jload((stage_data("03_reuse_methods") / "pypi_names.json")) if ((stage_data("03_reuse_methods") / "pypi_names.json")).exists() else []
-    ds = jlines((stage_data("03_reuse_methods") / "code_downstream.jsonl"))
-    audit = jload((stage_data("01_descriptive_analytics") / "pipeline-audit.json")) if ((stage_data("01_descriptive_analytics") / "pipeline-audit.json")).exists() else {}
+    forks = jload(stage_data("03_reuse_methods") / "forks_classified.json")
+    pypi = jload(stage_data("03_reuse_methods") / "pypi_names.json") if (stage_data("03_reuse_methods") / "pypi_names.json").exists() else []
+    ds = jlines(stage_data("03_reuse_methods") / "code_downstream.jsonl")
+    audit = jload(stage_data("01_descriptive_analytics") / "pipeline-audit.json") if (stage_data("01_descriptive_analytics") / "pipeline-audit.json").exists() else {}
     res = compute()
 
     owners = set()
@@ -440,8 +440,8 @@ def main():
     ctx = gather()
     interim = build_interim(ctx)
     questions = build_questions(ctx)
-    ((stage_data("08_research_paper") / "report_interim.md")).write_text(interim, encoding="utf-8")
-    ((stage_data("08_research_paper") / "report_questions.md")).write_text(questions, encoding="utf-8")
+    (stage_data("08_research_paper") / "report_interim.md").write_text(interim, encoding="utf-8")
+    (stage_data("08_research_paper") / "report_questions.md").write_text(questions, encoding="utf-8")
     print("written:", (stage_data("08_research_paper") / "report_interim.md"))
     print("written:", (stage_data("08_research_paper") / "report_questions.md"))
 

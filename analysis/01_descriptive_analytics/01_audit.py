@@ -48,7 +48,7 @@ def load_lines(name: str) -> list[dict]:
 
 
 def load_csv() -> list[dict]:
-    with ((stage_data("07_prediction") / "analytics_dataset.csv")).open(encoding="utf-8", newline="") as handle:
+    with (stage_data("07_prediction") / "analytics_dataset.csv").open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 

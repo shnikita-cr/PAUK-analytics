@@ -179,7 +179,7 @@ def plot_teams(strength, h_lists, name_of, path):
 
 def downstream_rows() -> list[dict]:
     rows = []
-    for rec in ((stage_data("03_reuse_methods") / "code_downstream.jsonl")).read_text(encoding="utf-8").splitlines():
+    for rec in (stage_data("03_reuse_methods") / "code_downstream.jsonl").read_text(encoding="utf-8").splitlines():
         r = json.loads(rec)
         ext = set()
         for v in r["queries"].values():
@@ -389,7 +389,7 @@ def main() -> None:
     ]
 
     text = "\n".join(L) + "\n"
-    ((stage_data("08_research_paper") / "report_interim.md")).write_text(text, encoding="utf-8")
+    (stage_data("08_research_paper") / "report_interim.md").write_text(text, encoding="utf-8")
     print("записано:", (stage_data("08_research_paper") / "report_interim.md"))
     print("figures:", sorted(p.name for p in FIG.glob("*.png")))
 
