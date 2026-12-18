@@ -1,46 +1,56 @@
 # PAUK-analytics
 
-Analytics and research on the PAUK project data: MongoDB and Neo4j dumps.
+Research on local PAUK MongoDB and Neo4j exports.
 
 ## Layout
 
-- `analysis/pipeline/`: reproducible build of the dataset (extraction,
-  classification, the fork panel and the dataset table).
-- `analysis/adhoc/`: scripts written for one moment (report tables, appendices,
-  issue drafts, commit-history and contact dumps, one-off checks). Scripts that
-  share a goal sit in a numbered subfolder (`report/`, `fedot/`); the rest stay
-  in `analysis/adhoc/` without a number.
-- `analysis/notebooks/`: Jupyter notebooks for exploration and display.
-- `analysis/itmo_github_orgs.json`: ITMO organizations needed by `03` and `08`.
-- `data/`: intermediate data for the analysis (extracted `*.jsonl` plus `raw/`,
-  `cache/` and `out/`). Stays out of git.
-- `compose.yml`: local MongoDB and Neo4j for the analysis.
+| Location | Responsibility |
+|---|---|
+| analysis/common | Shared configuration, API helpers, Neo4j query cache and saved query reader |
+| analysis/01_descriptive_analytics | Descriptive notebooks and extraction |
+| analysis/02_graph_analytics | Graph and relationship analysis |
+| analysis/03_reuse_methods | Forks, imports, dependencies and scientific reuse |
+| analysis/04_reuse_comparison | Reuse comparisons |
+| analysis/05_social_analytics | Social analysis |
+| analysis/06_statistical_validation | Statistical checks |
+| analysis/07_prediction | Feature table and experiments |
+| analysis/07_5_graph_visualization | Interactive graph exploration |
+| analysis/08_research_paper | Research reports |
+| data/source | Raw database and API exports, query snapshots and caches |
+| data/tables | Common extracted tables, node_ and rel_ Parquet tables |
+| data/<stage> | Outputs from the corresponding stage |
 
-## Local data
+The research sequence and acceptance checks are in local-instructions/00_Порядок_работы.md.
+Data and local instructions stay out of git.
 
-Start the databases:
+## Local use
+
+Install dependencies with `uv sync`. Fill `.env` using `.env.example`.
+Connection settings have no Python defaults. Set `NEO4J_SNAPSHOT` and
+`MONGO_SNAPSHOT` to the actual restored dump identifiers.
 
 ```bash
-docker compose up -d
+uv run python export_data.py --source neo4j
+uv run python export_data.py --source neo4j --stage 01_descriptive_analytics
+uv run python export_data.py --source neo4j --query common/nodes/Person
+uv run python export_data.py --source mongo
 ```
 
-Restore a dump fetched from the server into them. The fetch and load steps are in
-`docs/local-data.md`.
+Use `--refresh` only for an unchanged restored snapshot; use a new snapshot ID
+for a different dump. The Neo4j cache is isolated by URI, database, snapshot,
+query text and parameters. Named Cypher files are under `queries/`.
+The full export includes all node labels and relationship types through the
+`All.cypher` queries, with complete property maps. Full Parquet tables keep
+property maps as JSON strings. The descriptive stage also writes the analytical
+tables as `data/tables/node_*.parquet`.
 
-Create `.env` from the example and export it before running the scripts, so they
-reach the local databases:
+The descriptive export writes the query results under the snapshot
+directory together with `manifest.json`, so the notebooks read the newest
+snapshot without a separate activation step. OpenAlex enrichment and other
+stage-specific tables must be regenerated for the new snapshot.
 
-```bash
-cp .env.example .env
-set -a; . ./.env; set +a
-uv run python analysis/pipeline/03_itmo_repos.py
-```
-
-Scripts using the GitHub API (`pipeline/04_forks.py`, `pipeline/05_compare.py`,
-`pipeline/06_prs.py`, `pipeline/07_owners.py`, `pipeline/10_corpus.py`,
-`adhoc/fedot/02_dependents.py`) need `GITHUB_TOKEN` and run through `uv run`.
-
-## Checks
-
-CI runs `uv run ruff check` and a syntax check on every push to `main` and every
-pull request. For a local hook, run `uv run pre-commit install` once.
+The full run order, folder by folder, is in `docs/run-order.md`. Export `.env`
+into the shell with `set -a; . ./.env; set +a` before running a notebook, so the
+`PYTHONUTF8=1` setting in `.env` reaches `jupyter execute`. Use
+`uv run jupyter lab` and run descriptive notebooks in numeric order.
+Do not query the running PAUK service. Use only a restored local database.

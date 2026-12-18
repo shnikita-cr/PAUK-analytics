@@ -10,6 +10,7 @@ dependencies = [
     "seaborn>=0.13.2",
     "neo4j>=6.2.0",
     "pandas>=3.1.2",
+    "pyarrow>=18.0",
     "pymongo>=4.17.0",
     "requests>=2.34.2",
     "scikit-learn>=1.6.0",
@@ -38,6 +39,44 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 ignore = [
     "E501",  # line length
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Exploratory cells pull the shared helpers in with a star import and keep short
+# ad-hoc loops, so the strict rules that fit the scripts do not fit them.
+"*.ipynb" = [
+    "B007",
+    "B023",
+    "B905",
+    "E402",
+    "E701",
+    "E702",
+    "E712",
+    "F401",
+    "F403",
+    "F405",
+    "F541",
+    "F601",
+    "I001",
+    "SIM300",
+    "UP034",
+]
+
+[tool.ruff.lint.isort]
+# The scripts put `analysis/common` on sys.path and import the helpers by bare
+# name. Ruff guesses whether a bare name is first party from the tree, so the
+# untracked `data/` folder once `data` existed as a directory changed the order
+# between a local tree and a fresh checkout. The list pins the classification.
+known-first-party = [
+    "cache",
+    "config",
+    "data",
+    "gh",
+    "graph_report",
+    "mongo",
+    "neo4j_client",
+    "openalex",
+    "settings",
 ]
 
 [tool.ruff.format]

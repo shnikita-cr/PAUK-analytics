@@ -31,20 +31,26 @@ Several studies may live here, each with its own scripts and data.
 ## Wording
 
 - The words «канал», «свидетельство», «вердикт», the participles «изменённые»
-  and «подтверждённые» in any form, their English equivalents "channel",
-  "evidence" and "verdict", and the long dashes «—» and «–» do not appear in
-  anything we write: chat answers, docstrings, comments, notebook text, report
-  lines, issue drafts. Say «способ», «проверка», «проверенные», «исходные
-  записи», «label», «check», «note». The words «потребитель»/"consumer" and
-  «популяция»/"population" are out too (this is not biology): a project or
+  and «подтверждённые», the participle «проверенная» in any form, and the word
+  «проекция» do not appear in anything we write: chat answers, docstrings,
+  comments, notebook text, report lines, issue drafts. The English equivalents
+  "channel", "evidence", "verdict" and "projection" are out too, along with the
+  long dashes «—» and «–». Say «способ», «проверка», «исходные записи», «label»,
+  «check», «note». Call a graph built from selected edges a «граф» or «сеть», and
+  a saved query result a «результат запроса». The words «потребитель»/"consumer"
+  and «популяция»/"population" are out too (this is not biology): a project or
   paper that reuses code is «заимствующий проект» / downstream, the set of
-  repositories under study is «выборка» / selection. Replace a long dash with a
-  colon, a comma, a semicolon or a plain hyphen.
+  repositories under study is «выборка» / selection. The borrowed word
+  «харнесс» and its English spelling "harness" are out, and so is «обвязка»:
+  say «среда» or name the concrete component. Replace a long dash with a colon,
+  a comma, a semicolon or a plain hyphen.
+- Write in the active voice. A passive construction, such as «таблица
+  записывается скриптом», becomes an active one: «скрипт пишет таблицу».
 - Names taken from the source data stay as they are: `membership_evidence` and
   `llm_verdict` are graph field names, dumps and queries that print them keep
   the spelling.
 - Before calling work done, check the changed files:
-  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|—|–|изменённ|подтверждённ"`
+  `grep -niE "канал|channel|свидетельств|evidence|вердикт|verdict|потребит|consumer|популяц|population|харнесс|harness|обвязк|проекц|projection|—|–|изменённ|подтверждённ|проверенн"`
   must find nothing, this file excepted.
 - Numeric comparisons go in tables, never in prose. Fill-rate tables use the
   columns МАКС, Текущее состояние, Можно добавить, % от макс; every slot is
@@ -66,13 +72,11 @@ Several studies may live here, each with its own scripts and data.
 
 ## Layout
 
-- `analysis/pipeline/`: the reproducible build of the dataset; `analysis/adhoc/`:
-  scripts written for one moment (report tables, appendices, issue drafts, checks),
-  with the ones that share a goal in a numbered subfolder (`report/`, `fedot/`);
-  `analysis/notebooks/`: Jupyter notebooks for exploration and display.
-- `data/`: intermediate data for the analysis (extracted `*.jsonl` plus `raw/`,
-  `cache/`, `out/`), out of git.
-- `local-instructions/`: working notes, out of git.
+- `analysis/common/`: shared configuration and database/API helpers.
+- `analysis/01_descriptive_analytics/` through `analysis/08_research_paper/`: numbered research stages, including `07_5_graph_visualization/`.
+- `config.toml`: locations, Neo4j profiles and cross-stage artifacts.
+- `data/source/`: raw exports and caches; `data/tables/`: shared extracted tables; `data/<stage>/`: stage results. All data stays out of git.
+- `local-instructions/`: research instructions, out of git. Start with `00_Порядок_работы.md`.
 
 ## Working with code and data
 
@@ -99,9 +103,7 @@ Several studies may live here, each with its own scripts and data.
   `no-ai-slop` and `humanizer` skills before calling it done.
 - Linter: `ruff`, config in `pyproject.toml`. Before done:
   `uv run ruff check <changed files>`.
-- Run through `uv run`. Scripts using the GitHub API (`04_forks`, `05_compare`,
-  `06_prs`, `07_owners`, `10_corpus` in `analysis/pipeline/`; `02_dependents`
-  in `analysis/adhoc/fedot/`) need `GITHUB_TOKEN`.
+- Run through `uv run`. Scripts using the GitHub API in `analysis/03_reuse_methods/` need `GITHUB_TOKEN`.
 - Docker only inside Docker, no host-side npm.
 
 ## Data and server

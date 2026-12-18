@@ -1,0 +1,4 @@
+# Research parameters only.
+[visualization]
+dpi = 190
+savefig_dpi = 300
