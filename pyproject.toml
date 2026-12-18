@@ -41,6 +41,27 @@ ignore = [
     "E501",  # line length
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Exploratory cells pull the shared helpers in with a star import and keep short
+# ad-hoc loops, so the strict rules that fit the scripts do not fit them.
+"*.ipynb" = [
+    "B007",
+    "B023",
+    "B905",
+    "E402",
+    "E701",
+    "E702",
+    "E712",
+    "F401",
+    "F403",
+    "F405",
+    "F541",
+    "F601",
+    "I001",
+    "SIM300",
+    "UP034",
+]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
