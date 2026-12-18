@@ -41,13 +41,12 @@ for a different dump. The Neo4j cache is isolated by URI, database, snapshot,
 query text and parameters. Named Cypher files are under `queries/`.
 The full export includes all node labels and relationship types through the
 `All.cypher` queries, with complete property maps. Full Parquet tables keep
-property maps as JSON strings. Existing analytical projections have a separate
-schema and are not overwritten by an export.
+property maps as JSON strings. The descriptive stage also writes the analytical
+tables as `data/tables/node_*.parquet`.
 
-Existing notebooks continue to read the previously prepared analytical tables.
-To activate a new projection export, first move the existing files directly
-under `data/tables/` and `data/source/neo4j/pauk/` to a backup location, then
-run `uv run python activate_snapshot.py`. OpenAlex enrichment and other
+The descriptive export writes the query results under the snapshot
+directory together with `manifest.json`, so the notebooks read the newest
+snapshot without a separate activation step. OpenAlex enrichment and other
 stage-specific tables must be regenerated for the new snapshot.
 
 Use `uv run jupyter lab` and run descriptive notebooks in numeric order.
