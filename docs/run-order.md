@@ -61,7 +61,8 @@ fill `data/tables/` and `data/<stage>/`), then the notebooks in name order.
 5. Notebooks in name order: `00_overview`, `01_counts`, `01_publication`,
    `02_person`, `03_repository`, `04_github_profile`, `05_department`,
    `06_organization`, `07_link_candidate`, `08_correlations`, `09_concentration`,
-   `10_temporal_analysis`, `11_scientific_activity`, `12_relationships`.
+   `10_temporal_analysis`, `11_scientific_activity`, `12_relationships`,
+   `13_department_topics`.
 
 Diagnostics: `validate_implements.py` (console only), `inventory.py` (needs
 `data/tables/forks_by_repo.json` from stage 03). `01_audit.py` runs after stages
