@@ -15,9 +15,6 @@
     43,
     44
   ],
-  "exact_betweenness_limit": 500,
-  "betweenness_sample": 128,
-  "distance_sources": 128,
   "removal_fraction": 0.01,
   "removal_repeats": 20,
   "stable_pair_thresholds": [

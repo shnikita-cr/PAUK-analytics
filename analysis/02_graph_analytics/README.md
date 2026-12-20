@@ -33,8 +33,8 @@ node_id within that capture; take entity_id and labels for cross-stage joins.
   authors. The initial consortium cutoff is an analysis parameter, checked
   against alternative cutoffs and the full graph.
 - Weighted distance is 1/weight. Distance tables count reachable ordered pairs
-  from sampled sources. Betweenness samples sources above the exact limit; a
-  connected subgraph compares approximate and exact scores.
+  from all sources. Betweenness uses all sources in batches. Distance histograms
+  retain the existing eight-decimal rounding convention.
 - Louvain uses weighted edges. The baseline uses resolution 1 and the configured
   seed; alternative runs report modularity, ARI and NMI. Targeted removals and
   random removals use equal counts.

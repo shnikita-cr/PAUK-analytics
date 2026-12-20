@@ -11,7 +11,6 @@ import networkx as nx
 import pandas as pd
 from graph_data import collaboration_graph, load_capture
 from graph_metrics import (
-    approximation_check,
     category_assortativity,
     centralities,
     community_runs,
@@ -47,10 +46,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     params = json.loads((HERE / "network_parameters.json").read_text())
     data = load_capture(snapshot, ROOT / "analysis" / "itmo_github_orgs.json")
+    print("Building networks", flush=True)
     networks = data.networks(params)
     results = {name: [] for name in (
         "structure", "metrics", "edges", "components", "distances", "summaries", "community_runs",
-        "community_assignments", "community_edges", "group_edges", "removal", "approximation",
+        "community_assignments", "community_edges", "group_edges", "removal",
         "partnership_thresholds", "duets", "consortium_sizes", "local_nodes", "local_edges",
         "induced_metrics", "category_assortativity", "cross_graph_communities", "graph_checks",
     )}
@@ -75,7 +75,8 @@ def main():
     for name, graph in networks.items():
         print(name, len(graph), graph.number_of_edges(), flush=True)
         assert nx.number_of_selfloops(graph) == 0
-        metrics = centralities(graph, params)
+        metrics = centralities(graph, params, out / ".cache")
+        print("  structure and distributions", flush=True)
         assert metrics.node_id.is_unique and len(metrics) == len(graph)
         assert metrics.degree.sum() == 2 * graph.number_of_edges()
         if len(graph):
@@ -96,6 +97,7 @@ def main():
         append(results["components"], [{"size": len(c)} for c in components(graph)], graph=name)
         append(results["distances"], distances(graph, params), graph=name, scope="all")
         for scope in ("ITMO", "non_ITMO_flag", "unknown"):
+            print(f"  induced scope={scope}", flush=True)
             subset = [n for n in graph if data.groups[n] == scope]
             inner = graph.subgraph(subset).copy()
             inner.graph.clear()
@@ -127,9 +129,6 @@ def main():
             append(results["community_assignments"], assignments, graph=name)
         if name in {"coauthors", "codevelopers", "repositories_authors", "repositories_developers"}:
             append(results["removal"], removal_experiment(graph, metrics, params), graph=name)
-            check = approximation_check(graph, params)
-            if check:
-                append(results["approximation"], [check], graph=name)
             if len(metrics):
                 root = metrics.sort_values(["betweenness", "node_id"], ascending=[False, True]).iloc[0].node_id
                 neighbors = sorted(graph[root], key=lambda n: (-graph[root][n]["weight"], n))
@@ -171,6 +170,7 @@ def main():
          "has_contribution": n in contributors} for n in sorted(data.by_label["Person"])])
     save("person_code_coverage", known_people)
     capture_topics(data, save)
+    print("Retrospective snapshots", flush=True)
     temporal(data, save)
     popularity = []
     for name in ("repositories_authors", "repositories_developers"):

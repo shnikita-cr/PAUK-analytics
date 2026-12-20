@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import random
 import warnings
 from collections import Counter
+from pathlib import Path
+from time import perf_counter
 
 import networkx as nx
+import numpy as np
 import pandas as pd
+from scipy.sparse.csgraph import shortest_path
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
 
 
@@ -31,24 +37,75 @@ def structure(graph):
     } | graph.graph
 
 
+def progress(label, done, total, started):
+    print(f"  {label}: {done}/{total} ({perf_counter() - started:.1f}s)", flush=True)
+
+
 def distances(graph, params):
-    """Reachable ordered pairs from reproducibly sampled sources."""
-    count = min(len(graph), params["distance_sources"])
-    sources = random.Random(params["seed"]).sample(sorted(graph), count)
-    lengths = Counter()
-    weighted = Counter()
-    reachable = 0
-    for source in sources:
-        d = nx.single_source_shortest_path_length(graph, source)
-        lengths.update(v for k, v in d.items() if k != source)
-        reachable += len(d) - 1
-        dd = nx.single_source_dijkstra_path_length(graph, source, weight=lambda a, b, e: 1 / e["weight"])
-        weighted.update(round(v, 8) for k, v in dd.items() if k != source)
-    return [
-        {"distance_type": kind, "distance": d, "pairs": n, "sources": count,
-         "reachable_pairs": reachable, "possible_pairs": count * max(len(graph) - 1, 0)}
-        for kind, counts in [("hops", lengths), ("inverse_weight", weighted)] for d, n in sorted(counts.items())
-    ]
+    """All reachable ordered pairs; bounded-memory sparse shortest paths."""
+    count = len(graph)
+    if not count:
+        return []
+    nodes = list(graph)
+    matrix = nx.to_scipy_sparse_array(graph, nodelist=nodes, weight="weight", format="csr", dtype=float)
+    matrix.data = 1 / matrix.data
+    # scipy csgraph requires 32-bit sparse indices on some versions.
+    matrix.indices = matrix.indices.astype(np.int32)
+    matrix.indptr = matrix.indptr.astype(np.int32)
+    rows = []
+    for kind in ("hops", "inverse_weight"):
+        counts = Counter()
+        reachable = 0
+        started = perf_counter()
+        for start in range(0, count, 32):
+            indices = np.arange(start, min(start + 32, count))
+            values = shortest_path(matrix, method="D", directed=graph.is_directed(),
+                                   indices=indices, unweighted=kind == "hops")
+            values[np.arange(len(indices)), indices] = np.inf
+            finite = values[np.isfinite(values)]
+            reachable += len(finite)
+            # Preserve the existing 8-decimal histogram convention.
+            unique, frequencies = np.unique(np.round(finite, 8), return_counts=True)
+            counts.update(dict(zip(unique.tolist(), frequencies.tolist(), strict=False)))
+            progress(f"distances/{kind}", int(indices[-1]) + 1, count, started)
+        rows.extend({"distance_type": kind, "distance": d, "pairs": n, "sources": count,
+                     "reachable_pairs": reachable, "possible_pairs": count * (count - 1)}
+                    for d, n in sorted(counts.items()))
+    return rows
+
+
+def exact_betweenness(graph, cache_dir=None):
+    """Exact Brandes accumulation over disjoint batches of all sources."""
+    nodes = list(graph)
+    scores = dict.fromkeys(nodes, 0.0)
+    started = perf_counter()
+    offset = 0
+    checkpoint = None
+    if cache_dir is not None:
+        digest = hashlib.sha256()
+        digest.update(repr((nx.__version__, graph.is_directed(), nodes)).encode())
+        for a, b, edge in graph.edges(data=True):
+            digest.update(repr((a, b, edge["distance"])).encode())
+        checkpoint = Path(cache_dir) / f"betweenness-{digest.hexdigest()}.json"
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        if checkpoint.exists():
+            state = json.loads(checkpoint.read_text())
+            offset = state["offset"]
+            scores = dict(zip(nodes, state["scores"], strict=True))
+            progress("betweenness cached", offset, len(nodes), started)
+    for start in range(offset, len(nodes), 32):
+        batch = nodes[start:start + 32]
+        partial = nx.betweenness_centrality_subset(
+            graph, sources=batch, targets=nodes, normalized=True, weight="distance"
+        )
+        for node, value in partial.items():
+            scores[node] += value
+        if checkpoint is not None:
+            temporary = checkpoint.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"offset": start + len(batch), "scores": list(scores.values())}))
+            temporary.replace(checkpoint)
+        progress("betweenness", start + len(batch), len(nodes), started)
+    return scores
 
 
 def partition(graph, resolution, seed):
@@ -61,18 +118,21 @@ def membership(parts):
     return {node: i for i, part in enumerate(sorted(parts, key=lambda s: (-len(s), min(s)))) for node in part}
 
 
-def centralities(graph, params):
+def centralities(graph, params, cache_dir=None):
     n = len(graph)
     if not n:
         return pd.DataFrame(columns=["node_id", "degree", "strength", "pagerank", "betweenness", "core_number",
                                      "clustering", "community_id", "neighbor_communities", "component_id", "betweenness_samples"])
     # NetworkX betweenness uses a named distance attribute.
     nx.set_edge_attributes(graph, {(a, b): 1 / e["weight"] for a, b, e in graph.edges(data=True)}, "distance")
-    k = min(n, params["betweenness_sample"]) if n > params["exact_betweenness_limit"] else None
-    between = nx.betweenness_centrality(graph, k=k, weight="distance", seed=params["seed"])
+    between = exact_betweenness(graph, cache_dir)
+    print("  pagerank", flush=True)
     pr = nx.pagerank(graph, weight="weight", max_iter=500)
+    print("  core number", flush=True)
     core = nx.core_number(graph)
+    print("  clustering", flush=True)
     clustering = nx.clustering(graph)
+    print("  baseline Louvain", flush=True)
     communities = membership(partition(graph, params["baseline_resolution"], params["seed"]))
     component_id = membership(components(graph))
     rows = []
@@ -86,7 +146,7 @@ def centralities(graph, params):
             "clustering": clustering[node], "community_id": communities[node],
             "component_id": component_id[node],
             "neighbor_communities": len({communities[x] for x in neighbors} - {communities[node]}),
-            "betweenness_samples": k or n,
+            "betweenness_samples": n,
         })
     return pd.DataFrame(rows)
 
@@ -98,6 +158,7 @@ def community_runs(graph, params, baseline):
     rows, assignments = [], []
     for seed in params["community_seeds"]:
         for resolution in params["community_resolutions"]:
+            print(f"  Louvain seed={seed} resolution={resolution}", flush=True)
             parts = partition(graph, resolution, seed)
             labels = membership(parts)
             a, b = [baseline[n] for n in nodes], [labels[n] for n in nodes]
@@ -146,30 +207,14 @@ def removal_experiment(graph, metrics, params):
         for method, run, removed in [("targeted", 0, ranked[:count])] + [
             ("random", i, rng.sample(objects, count)) for i in range(params["removal_repeats"])
         ]:
-            reduced = graph.copy()
-            if kind == "node":
-                reduced.remove_nodes_from(removed)
-            else:
-                reduced.remove_edges_from(removed)
+            print(f"  removal {kind}/{method}/{run}", flush=True)
+            reduced = nx.restricted_view(graph, removed if kind == "node" else [],
+                                         removed if kind == "edge" else [])
             largest = max(map(len, components(reduced)), default=0)
             rows.append({"kind": kind, "method": method, "run": run, "removed": count,
                          "largest_before": base, "largest_after": largest,
                          "largest_loss": base - largest})
     return rows
-
-
-def approximation_check(graph, params):
-    if len(graph) <= params["exact_betweenness_limit"]:
-        return None
-    largest = max(components(graph), key=len)
-    root = min(largest)
-    order = list(nx.bfs_tree(graph.to_undirected(), root))
-    sample = graph.subgraph(order[:params["exact_betweenness_limit"]]).copy()
-    exact = nx.betweenness_centrality(sample, weight="distance")
-    k = min(len(sample), params["betweenness_sample"])
-    approx = nx.betweenness_centrality(sample, k=k, weight="distance", seed=params["seed"])
-    a, b = pd.Series(exact), pd.Series(approx)
-    return {"nodes": len(sample), "sources": k, "MAE": (a - b).abs().mean(), "spearman": a.corr(b, method="spearman")}
 
 
 def summaries(values):
