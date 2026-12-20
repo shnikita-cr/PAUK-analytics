@@ -73,9 +73,17 @@ scripts and the final notebook read.
 
 ### 02_graph_analytics
 
-No scripts. `eda_graph.ipynb` and `eda_joins.ipynb` read `snapshot/manifest.json`
-and `snapshot/exports/**` through `analysis/common/graph_report.py`, so the stage
-01 export must have run. `eda_joins.ipynb` reads the `joins` group.
+Run the graph export and calculation before the numbered notebooks:
+
+```bash
+uv run python export_data.py --source neo4j --stage 02_graph_analytics
+uv run python analysis/02_graph_analytics/run.py
+```
+
+The script can also use an existing pair of common All exports from the active capture.
+Run `00_overview` through `06_snapshots` in numeric order. See
+`analysis/02_graph_analytics/README.md` for graph definitions and result tables.
+`eda_graph.ipynb` and `eda_joins.ipynb` use the stage 01 query results.
 
 ### 03_reuse_methods
 
