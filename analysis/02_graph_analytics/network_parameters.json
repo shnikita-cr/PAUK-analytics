@@ -23,5 +23,6 @@
     5
   ],
   "local_graph_limit": 40,
-  "baseline_resolution": 1.0
+  "baseline_resolution": 1.0,
+  "betweenness_workers": 4
 }

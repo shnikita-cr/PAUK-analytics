@@ -117,27 +117,29 @@ class GraphData:
     def graph(self, label: str, events: dict, *, mode: str = "count", limit: int | None = None):
         return collaboration_graph(self.by_label[label], events, mode=mode, limit=limit)
 
-    def networks(self, params: dict) -> dict:
-        limit = params["consortium_author_limit"]
-        networks = {
-            "coauthors": self.graph("Person", self.authors),
-            "coauthors_fractional": self.graph("Person", self.authors, mode="fractional"),
-            "coauthors_small": self.graph("Person", self.authors, limit=limit),
-            "codevelopers": self.graph("Person", self.developers),
-            "repositories_authors": self.graph("Repository", invert(self.repo_authors)),
-            "repositories_developers": self.graph("Repository", invert(self.developers)),
-            "departments": self.graph("Department", self.produced),
-            "organizations": self.graph("Organization", {
-                pub: {self.organization[d] for d in deps if d in self.organization}
-                for pub, deps in self.produced.items()
-            }),
-            "departments_membership_snapshot": self.graph("Department", {
-                pub: set().union(*(self.membership.get(p, set()) for p in authors))
-                for pub, authors in self.authors.items()
-            }),
-        }
+    def networks(self, params: dict):
+        from functools import partial
+
+        yield "coauthors", partial(self.graph, "Person", self.authors)
+        yield "coauthors_fractional", partial(self.graph, "Person", self.authors, mode="fractional")
+        yield "coauthors_small", partial(self.graph, "Person", self.authors, limit=params["consortium_author_limit"])
+        yield "codevelopers", partial(self.graph, "Person", self.developers)
+        yield "repositories_authors", lambda: self.graph("Repository", invert(self.repo_authors))
+        yield "repositories_developers", lambda: self.graph("Repository", invert(self.developers))
+        yield "departments", partial(self.graph, "Department", self.produced)
+        yield "organizations", lambda: self.graph("Organization", {
+            pub: {self.organization[d] for d in deps if d in self.organization}
+            for pub, deps in self.produced.items()
+        })
+        yield "departments_membership_snapshot", lambda: self.graph("Department", {
+            pub: set().union(*(self.membership.get(p, set()) for p in authors))
+            for pub, authors in self.authors.items()
+        })
         for cap in params["consortium_alternative_limits"]:
-            networks[f"coauthors_limit_{cap}"] = self.graph("Person", self.authors, limit=cap)
+            yield f"coauthors_limit_{cap}", partial(self.graph, "Person", self.authors, limit=cap)
+        yield "science_code", self.heterogeneous
+
+    def heterogeneous(self):
         heterogeneous = nx.DiGraph()
         heterogeneous.add_nodes_from(sorted(self.nodes))
         for row in self.edges:
@@ -148,8 +150,7 @@ class GraphData:
                 heterogeneous[a][b]["weight"] += 1
             else:
                 heterogeneous.add_edge(a, b, weight=1)
-        networks["science_code"] = heterogeneous
-        return networks
+        return heterogeneous
 
     def identity(self, node: str) -> dict:
         props = self.nodes[node]

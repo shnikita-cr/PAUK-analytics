@@ -4,6 +4,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import networkx as nx
+import numpy as np
 import pandas as pd
 import seaborn as sns
 
@@ -30,17 +31,41 @@ def distribution(values, label, unit="Nodes"):
     plt.close(fig)
 
 
-def distance_plot(table, name):
-    if table.empty:
-        return
-    part = table[(table.graph == name) & (table.scope == "all")]
-    for kind, group in part.groupby("distance_type"):
-        group = group.sort_values("distance")
+def distance_plot(directory):
+    """Read sorted histogram chunks and select exact ECDF support points for display."""
+    states = {}
+    for chunk in pd.read_csv(directory / "distances.csv", chunksize=100_000,
+                             usecols=["graph", "scope", "distance_type", "distance", "pairs", "reachable_pairs"]):
+        part = chunk[chunk.scope.eq("all")]
+        for key, group in part.groupby(["graph", "distance_type"], sort=False):
+            total = int(group.reachable_pairs.iloc[0])
+            if key not in states:
+                ranks = np.unique(np.linspace(1, total, min(total, 2000), dtype=np.int64))
+                states[key] = {"ranks": ranks, "seen": 0, "index": 0, "x": [], "y": []}
+            state = states[key]
+            cumulative = group.pairs.to_numpy(dtype=np.int64).cumsum() + state["seen"]
+            end = np.searchsorted(state["ranks"], cumulative[-1], side="right")
+            indices = np.searchsorted(cumulative, state["ranks"][state["index"]:end])
+            state["x"].extend(group.distance.to_numpy()[indices])
+            state["y"].extend(100 * cumulative[indices] / total)
+            state.update(seen=int(cumulative[-1]), index=end)
+    for (name, kind), state in states.items():
         fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
-        ax.plot(group.distance, 100 * group.pairs.cumsum() / group.pairs.sum(), color="#1f77b4")
-        ax.set(xlabel=kind, ylabel="Share of reachable ordered pairs (%)", ylim=(0, 100), title=f"{name}: {kind}")
+        ax.plot(state["x"], state["y"], color="#1f77b4")
+        ax.set(xlabel=kind, ylabel="Share of reachable ordered pairs (%)", ylim=(0, 100),
+               title=f"{name}: {kind} (rank-selected display points)")
         plt.show()
         plt.close(fig)
+
+
+def strongest_edges(directory, names, limit=20):
+    """Keep only the largest counts per graph while scanning the full edge table."""
+    selected = {name: pd.DataFrame() for name in names}
+    for chunk in pd.read_csv(directory / "edges.csv", chunksize=100_000,
+                             dtype={"source_id": str, "target_id": str}):
+        for name, group in chunk[chunk.graph.isin(names)].groupby("graph"):
+            selected[name] = pd.concat([selected[name], group]).nlargest(limit, "common_count")
+    return selected
 
 
 def heatmap(table, title, xlabel, ylabel):

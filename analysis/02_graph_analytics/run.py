@@ -2,26 +2,26 @@
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import json
 import sys
 from collections import Counter
+from importlib.metadata import version
 from pathlib import Path
 
+import duckdb
 import networkx as nx
 import pandas as pd
+from graph_cache import merge_csv, operation_directory
 from graph_data import collaboration_graph, load_capture
+from graph_distances import COLUMNS, FEATURE_COLUMNS
+from graph_features import node_features, repository_features
 from graph_metrics import (
-    category_assortativity,
-    centralities,
-    community_runs,
-    components,
-    distances,
-    group_edges,
-    removal_experiment,
     structure,
-    summaries,
 )
-from graph_teams import author_roles, partnerships, repository_teams
+from graph_stage import GRAPH_TABLES, process_graph
+from graph_teams import author_roles, repository_teams
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
@@ -36,8 +36,41 @@ def output_directory():
     return stage_data("02_graph_analytics") / snapshot_directory().relative_to(NEO4J)
 
 
-def append(rows, records, **fields):
-    rows.extend(fields | row for row in records)
+def cache_directory(snapshot, out, params):
+    digest = hashlib.sha256()
+    digest.update(json.dumps({k: v for k, v in params.items() if k != "betweenness_workers"},
+                             sort_keys=True).encode())
+    digest.update(repr(tuple(version(name) for name in ("networkx", "pandas", "numpy", "scipy",
+                                                        "scikit-learn", "duckdb", "pyarrow"))).encode())
+    stage = snapshot / "exports" / "02_graph_analytics"
+    paths = [stage / "nodes.jsonl", stage / "relationships.jsonl"]
+    if not any(p.exists() for p in paths):
+        paths = [snapshot / "exports" / "common" / kind / "All.jsonl" for kind in ("nodes", "relationships")]
+    paths += [ROOT / "analysis" / "itmo_github_orgs.json", HERE.parent / "01_descriptive_analytics" / "department_topics.py"]
+    paths += sorted(p for p in HERE.glob("*.py") if not p.name.startswith("test_") and p.name != "graph_visuals.py")
+    for path in paths:
+        with path.open("rb") as stream:
+            digest.update(hashlib.file_digest(stream, "sha256").digest())
+    directory = out / ".cache" / digest.hexdigest()
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def export_distances(shards, shared, destination, *, features=False):
+    temporary = destination.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow((*(FEATURE_COLUMNS if features else COLUMNS), "graph", "scope"))
+        for shard in shards:
+            for relative, name, scope in json.loads((shard / "distances.json").read_text()):
+                path = shared / relative
+                if features:
+                    path = path.with_name("node_features.csv")
+                with path.open(encoding="utf-8", newline="") as source:
+                    reader = csv.reader(source)
+                    next(reader)
+                    writer.writerows((*row, name, scope) for row in reader)
+    temporary.replace(destination)
 
 
 def main():
@@ -45,15 +78,18 @@ def main():
     out = output_directory()
     out.mkdir(parents=True, exist_ok=True)
     params = json.loads((HERE / "network_parameters.json").read_text())
+    cache = cache_directory(snapshot, out, params)
+    shared = operation_directory(out / ".cache")
+    manifest_path = out / "manifest.json"
+    if manifest_path.exists():
+        previous = json.loads(manifest_path.read_text())
+        if previous.get("cache_key") == cache.name and all((out / name).exists() for name in previous["outputs"]):
+            print(f"Stage results cached: {out}", flush=True)
+            return
+    manifest_path.unlink(missing_ok=True)
     data = load_capture(snapshot, ROOT / "analysis" / "itmo_github_orgs.json")
     print("Building networks", flush=True)
     networks = data.networks(params)
-    results = {name: [] for name in (
-        "structure", "metrics", "edges", "components", "distances", "summaries", "community_runs",
-        "community_assignments", "community_edges", "group_edges", "removal",
-        "partnership_thresholds", "duets", "consortium_sizes", "local_nodes", "local_edges",
-        "induced_metrics", "category_assortativity", "cross_graph_communities", "graph_checks",
-    )}
 
     def save(name, rows):
         table = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame(rows)
@@ -72,106 +108,57 @@ def main():
         for row in data.edges:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
     all_metrics = {}
-    for name, graph in networks.items():
-        print(name, len(graph), graph.number_of_edges(), flush=True)
-        assert nx.number_of_selfloops(graph) == 0
-        metrics = centralities(graph, params, out / ".cache")
-        print("  structure and distributions", flush=True)
-        assert metrics.node_id.is_unique and len(metrics) == len(graph)
-        assert metrics.degree.sum() == 2 * graph.number_of_edges()
-        if len(graph):
-            assert abs(metrics.pagerank.sum() - 1) < 1e-6
-        append(results["graph_checks"], [{"nodes": len(graph), "edges": graph.number_of_edges(),
-                                           "degree_sum": int(metrics.degree.sum()),
-                                           "selfloops": nx.number_of_selfloops(graph)}], graph=name)
-        all_metrics[name] = metrics
-        base = metrics.set_index("node_id").community_id.to_dict()
-        append(results["structure"], [structure(graph) | category_assortativity(graph, data.groups)], graph=name, scope="all")
-        append(results["edges"], [
-            {"source_id": a, "target_id": b, "weight": e["weight"], "common_count": e.get("common_count")}
-            for a, b, e in graph.edges(data=True)
-        ], graph=name)
-        enriched = metrics.merge(pd.DataFrame([data.identity(n) for n in graph],
-                                columns=["node_id", "entity_id", "labels", "name", "group"]), on="node_id")
-        append(results["metrics"], enriched.to_dict("records"), graph=name, time_basis="snapshot")
-        append(results["components"], [{"size": len(c)} for c in components(graph)], graph=name)
-        append(results["distances"], distances(graph, params), graph=name, scope="all")
-        for scope in ("ITMO", "non_ITMO_flag", "unknown"):
-            print(f"  induced scope={scope}", flush=True)
-            subset = [n for n in graph if data.groups[n] == scope]
-            inner = graph.subgraph(subset).copy()
-            inner.graph.clear()
-            append(results["structure"], [structure(inner)], graph=name, scope=scope)
-            cl = nx.clustering(inner)
-            append(results["induced_metrics"], [
-                {"node_id": n, "degree": inner.degree(n), "strength": inner.degree(n, weight="weight"),
-                 "clustering": cl[n]} for n in inner
-            ], graph=name, scope=scope)
-            append(results["distances"], distances(inner, params), graph=name, scope=scope)
-        for scope, table in [("all", enriched)] + list(enriched.groupby("group")):
-            for field in ("degree", "strength", "pagerank", "betweenness", "core_number", "clustering"):
-                append(results["summaries"], [summaries(table[field])], graph=name, scope=scope,
-                       metric=field, metric_scope="full_graph")
-        append(results["community_edges"], group_edges(graph, base), graph=name)
-        append(results["group_edges"], group_edges(graph, data.groups), graph=name)
-        if name.startswith(("coauthors", "codevelopers")):
-            for label, memberships in [("department", data.membership), ("organization", {
-                person: {data.organization[d] for d in ds if d in data.organization}
-                for person, ds in data.membership.items()
-            })]:
-                unique = {n: next(iter(memberships[n])) if len(memberships.get(n, set())) == 1 else "unknown" for n in graph}
-                append(results["category_assortativity"], [category_assortativity(graph, unique)],
-                       graph=name, category=label)
-        if name in {"coauthors", "coauthors_fractional", "coauthors_small", "codevelopers",
-                    "repositories_authors", "repositories_developers", "departments"}:
-            runs, assignments = community_runs(graph, params, base)
-            append(results["community_runs"], runs, graph=name)
-            append(results["community_assignments"], assignments, graph=name)
-        if name in {"coauthors", "codevelopers", "repositories_authors", "repositories_developers"}:
-            append(results["removal"], removal_experiment(graph, metrics, params), graph=name)
-            if len(metrics):
-                root = metrics.sort_values(["betweenness", "node_id"], ascending=[False, True]).iloc[0].node_id
-                neighbors = sorted(graph[root], key=lambda n: (-graph[root][n]["weight"], n))
-                local = graph.subgraph([root, *neighbors[:params["local_graph_limit"] - 1]])
-                betweenness = metrics.set_index("node_id").betweenness
-                append(results["local_nodes"], [
-                    {"node_id": n, "community_id": base[n], "betweenness": betweenness[n],
-                     "center": n == root} for n in local
-                ], graph=name)
-                append(results["local_edges"], [
-                    {"source_id": a, "target_id": b, "weight": e["weight"]} for a, b, e in local.edges(data=True)
-                ], graph=name)
-        if not graph.is_directed() and name != "coauthors_fractional":
-            append(results["partnership_thresholds"], partnerships(graph, params["stable_pair_thresholds"]), graph=name)
-            append(results["duets"], [
-                {"source_id": sorted(c)[0], "target_id": sorted(c)[1]} for c in components(graph) if len(c) == 2
-            ], graph=name)
-    append(results["consortium_sizes"], [
+    shards = []
+    for name, build_graph in networks:
+        shard = cache / name
+        shard.mkdir(exist_ok=True)
+        shards.append(shard)
+        if (shard / "complete").exists():
+            print(f"{name}: cached", flush=True)
+            metrics = pd.read_csv(shard / "metrics.csv", dtype={"node_id": str}, float_precision="round_trip")
+            columns = ["node_id", "degree", "strength", "pagerank", "betweenness", "core_number",
+                       "clustering", "community_id", "neighbor_communities", "component_id", "betweenness_samples"]
+            all_metrics[name] = metrics[columns]
+        else:
+            graph = build_graph()
+            all_metrics[name] = process_graph(name, graph, data, params, shard, out / ".cache", shared)
+            del graph
+    for name in GRAPH_TABLES:
+        if name != "distances":
+            merge_csv([shard / f"{name}.csv" for shard in shards], out / f"{name}.csv")
+    export_distances(shards, shared, out / "distances.csv")
+    export_distances(shards, shared, out / "node_distances.csv", features=True)
+    save("consortium_sizes", [
         {"authors": n, "publications": count} for n, count in sorted(Counter(len(data.authors.get(p, ())) for p in data.by_label["Publication"]).items())
     ])
-    compare_partitions(all_metrics, results["cross_graph_communities"])
-    for name, rows in results.items():
-        save(name, rows)
+    comparisons = []
+    compare_partitions(all_metrics, comparisons)
+    save("cross_graph_communities", comparisons)
+    coauthors = data.graph("Person", data.authors)
     teams, members, departments = repository_teams(
-        data, networks["coauthors"], all_metrics["coauthors"].set_index("node_id").community_id.to_dict()
+        data, coauthors, all_metrics["coauthors"].set_index("node_id").community_id.to_dict()
     )
     save("repository_teams", teams)
     save("team_members", members)
     save("team_departments", departments)
+    nodes = node_features(pd.read_csv(out / "metrics.csv", dtype={"node_id": str}),
+                          pd.read_csv(out / "node_distances.csv", dtype={"node_id": str}))
+    save("node_features", nodes)
+    save("repository_features", repository_features(data, teams, nodes))
     save("author_roles", author_roles(data))
-    coauthor_pairs = {frozenset((a, b)) for a, b in networks["coauthors"].edges()}
-    developer_pairs = {frozenset((a, b)) for a, b in networks["codevelopers"].edges()}
-    overlap = coauthor_pairs & developer_pairs
-    save("collaboration_overlap", [{"coauthor_pairs": len(coauthor_pairs),
-         "codeveloper_pairs": len(developer_pairs), "common_pairs": len(overlap),
-         "jaccard": len(overlap) / len(coauthor_pairs | developer_pairs) if coauthor_pairs | developer_pairs else None}])
+    codevelopers = data.graph("Person", data.developers)
+    common = sum(coauthors.has_edge(a, b) for a, b in codevelopers.edges())
+    a, b = coauthors.number_of_edges(), codevelopers.number_of_edges()
+    save("collaboration_overlap", [{"coauthor_pairs": a, "codeveloper_pairs": b, "common_pairs": common,
+         "jaccard": common / (a + b - common) if a + b - common else None}])
+    del coauthors, codevelopers
     contributors = {p for ps in data.developers.values() for p in ps}
     known_people = pd.DataFrame([{"person_id": data.nodes[n]["id"], "group": data.groups[n],
          "has_contribution": n in contributors} for n in sorted(data.by_label["Person"])])
     save("person_code_coverage", known_people)
     capture_topics(data, save)
     print("Retrospective snapshots", flush=True)
-    temporal(data, save)
+    temporal(data, save, cache / "shared")
     popularity = []
     for name in ("repositories_authors", "repositories_developers"):
         df = all_metrics[name].merge(pd.DataFrame(teams), on="node_id")
@@ -183,11 +170,15 @@ def main():
                     popularity.append({"graph": name, "scope": scope, "metric": metric, "target": target,
                                        "N": len(pairs), "spearman": rho})
     save("popularity", popularity)
-    (out / "manifest.json").write_text(json.dumps({
+    manifest = out / "manifest.tmp"
+    manifest.write_text(json.dumps({
         "snapshot": snapshot.name, "time_basis": "snapshot", "historical_features_available": False,
+        "cache_key": cache.name, "distance_rounding": None, "duckdb": duckdb.__version__,
+        "outputs": sorted(p.name for p in out.iterdir() if p.suffix in {".csv", ".jsonl"}),
         "parameters": params, "networkx": nx.__version__, "pandas": pd.__version__,
         "source": str(snapshot.relative_to(ROOT)), "node_count": len(data.nodes), "relationship_count": len(data.edges),
     }, indent=2), encoding="utf-8")
+    manifest.replace(out / "manifest.json")
     print(out)
 
 
@@ -230,7 +221,7 @@ def capture_topics(data, save):
     save("department_topic_similarity", pairs)
 
 
-def temporal(data, save):
+def temporal(data, save, cache=None):
     # Publication dates in a current capture cannot establish when a record became available.
     years = {}
     for pub in data.by_label["Publication"]:
@@ -239,12 +230,22 @@ def temporal(data, save):
             years[pub] = int(value)
     rows = []
     for year in sorted(set(years.values())):
+        path = cache / "years" / f"{year}.json" if cache else None
+        if path and path.exists():
+            rows.append(json.loads(path.read_text()))
+            continue
         events = {p: a for p, a in data.authors.items() if p in years and years[p] <= year}
         people = set().union(*events.values()) if events else set()
         graph = collaboration_graph(people, events)
         rows.append({"year": year, "time_basis": "retrospective_publication_year",
                      "eligible_for_prediction": False, "undated_publications": len(data.by_label["Publication"]) - len(years),
                      **structure(graph)})
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(rows[-1]))
+            temporary.replace(path)
+        del graph
     save("retrospective_coauthorship", rows)
 
 

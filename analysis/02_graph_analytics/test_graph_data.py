@@ -44,7 +44,7 @@ class CollaborationTest(unittest.TestCase):
                     actual = exact_betweenness(graph, cache)
                     for node in graph:
                         self.assertAlmostEqual(actual[node], expected[node])
-            rows = distances(graph, {})
+            rows = list(distances(graph, {}))
             pairs = sum(len(v) - 1 for _, v in nx.all_pairs_shortest_path_length(graph))
             for kind in ("hops", "inverse_weight"):
                 self.assertEqual(sum(r["pairs"] for r in rows if r["distance_type"] == kind), pairs)
