@@ -5,14 +5,15 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from figure_export import show_figures
 from figure_style import INK
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
-GROUP_PALETTE = ("#27749b", "#087f75", "#c47732", "#8064a2", "#c24c61", "#61833e", "#82634c", "#3759a4")
-OTHER_COLOR = "#9ba9b8"
+GROUP_PALETTE = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#222222", "#F0E442")
+OTHER_COLOR = "#8a919b"
 
 
 def community_colors(groups: pd.Series) -> tuple[dict[int, str], list[int]]:
@@ -35,10 +36,11 @@ def community_positions(groups: pd.Series, order: list[int]) -> np.ndarray:
         if stop - start == 1:
             indices = members[order[start]]
             n = len(indices)
-            radius = np.sqrt((np.arange(n) + .5) / n) if n > 1 else np.zeros(1)
-            angle = np.arange(n) * np.pi * (3 - np.sqrt(5))
-            positions[indices, 0] = x + w * (.5 + .45 * radius * np.cos(angle))
-            positions[indices, 1] = y + h * (.5 + .45 * radius * np.sin(angle))
+            columns = min(n, max(1, int(np.ceil(np.sqrt(n * w * 9 / (h * 5.5))))))
+            rows = int(np.ceil(n / columns))
+            row, col = np.divmod(np.arange(n), columns)
+            positions[indices, 0] = x + w * (.06 + .88 * (col + .5) / columns)
+            positions[indices, 1] = y + h * (.06 + .88 * (row + .5) / rows)
             return
         cumulative = counts[start:stop].cumsum()
         split = min(stop - start - 1, np.searchsorted(cumulative, cumulative[-1] / 2) + 1)
@@ -55,8 +57,7 @@ def community_positions(groups: pd.Series, order: list[int]) -> np.ndarray:
     return positions
 
 
-def edge_image(directory: Path, name: str, node_index: pd.Index, positions: np.ndarray,
-               groups: pd.Series) -> tuple[np.ndarray, int]:
+def edge_image(directory: Path, name: str, node_index: pd.Index, positions: np.ndarray) -> tuple[np.ndarray, int]:
     """Rasterize every edge in bounded batches, without retaining millions of paths."""
     figure = Figure(figsize=(9, 5.5), dpi=300, facecolor="none", layout="none")
     canvas = FigureCanvasAgg(figure)
@@ -65,7 +66,6 @@ def edge_image(directory: Path, name: str, node_index: pd.Index, positions: np.n
     canvas.draw()
 
     count = 0
-    memberships = groups.to_numpy()
     dense = len(positions) > 2000
     for chunk in pd.read_csv(
         directory / "edges.csv", usecols=["graph", "source_id", "target_id"],
@@ -78,19 +78,12 @@ def edge_image(directory: Path, name: str, node_index: pd.Index, positions: np.n
         target = node_index.get_indexer(part.target_id)
         if (source < 0).any() or (target < 0).any():
             raise ValueError(f"{name}: edge endpoint missing from metrics")
-        cross = memberships[source] != memberships[target]
         segments = positions[np.column_stack((source, target))]
-        for mask, color, alpha in (
-            (~cross, "#d5dee9" if dense else "#64748b", .015 if dense else .16),
-            (cross, "#c3cedc" if dense else "#8796a9", .025 if dense else .23),
-        ):
-            if not mask.any():
-                continue
-            lines = LineCollection(segments[mask], colors=color, alpha=alpha,
-                                   linewidths=.25 if dense else .55)
-            ax.add_collection(lines, autolim=False)
-            ax.draw_artist(lines)
-            lines.remove()
+        lines = LineCollection(segments, colors="#77828e", alpha=1,
+                               linewidths=.2 if dense else .5)
+        ax.add_collection(lines, autolim=False)
+        ax.draw_artist(lines)
+        lines.remove()
         count += len(part)
     return np.asarray(canvas.buffer_rgba()).copy(), count
 
@@ -106,20 +99,31 @@ def full_graph(directory: Path, metrics: pd.DataFrame, name: str, title: str) ->
     groups = rows.community_id.astype(int)
     colors, order = community_colors(groups)
     positions = community_positions(groups, order)
-    image, edge_count = edge_image(directory, name, index, positions, groups)
+    image, edge_count = edge_image(directory, name, index, positions)
 
-    fig, ax = plt.subplots(figsize=(11, 6.5), layout="none")
-    fig.subplots_adjust(left=.035, right=.77, bottom=.10, top=.86)
+    fig = plt.figure(figsize=(11, 6.5), layout="none")
+    fig.set_layout_engine("none")
+    ax = fig.add_axes((.035, .12, .72, .70))
     fig.suptitle(f"{title} | Full network", y=.97)
-    ax.set_title(f"{len(rows):,} nodes · {edge_count:,} edges · {len(order):,} Louvain groups", pad=10)
+    fig.text(.5, .90, f"{len(rows):,} nodes · {edge_count:,} edges · {len(order):,} Louvain groups",
+             ha="center", va="top", fontsize=11)
     ax.imshow(image, extent=(0, 1, 0, 1), aspect="auto", interpolation="nearest")
     ax.scatter(positions[:, 0], positions[:, 1], c=groups.map(colors),
-               s=np.clip(42000 / len(rows), 1.8, 24), linewidths=0,
+               s=np.clip(42000 / len(rows), 1.8, 24), linewidths=.18, edgecolors="#354052",
                rasterized=len(rows) > 2000, zorder=2)
     ax.set(xlim=(0, 1), ylim=(0, 1))
     ax.set_axis_off()
 
     counts = groups.value_counts()
+    for group in order[:len(GROUP_PALETTE)]:
+        points = positions[groups.eq(group)]
+        span = points.max(axis=0) - points.min(axis=0)
+        if span[0] < .085 or span[1] < .065:
+            continue
+        center = points.mean(axis=0)
+        ax.text(center[0], center[1], f"Group {group}\n{counts[group]:,} nodes",
+                ha="center", va="center", fontsize=8.5, color=INK, zorder=4,
+                bbox={"facecolor": "white", "edgecolor": colors[group], "boxstyle": "round,pad=.25", "linewidth": 1.2})
     handles = [
         Line2D([], [], marker="o", color=colors[group], linestyle="none", markersize=6,
                label=f"Group {group} · {counts[group]:,} nodes")
@@ -137,6 +141,6 @@ def full_graph(directory: Path, metrics: pd.DataFrame, name: str, title: str) ->
     fig.text(.035, .035, note + "\n"
              "Group area follows membership count. Positions and distances carry no path-length meaning.",
              fontsize=8.5, color=INK, va="bottom")
-    plt.show()
+    show_figures()
     plt.close(fig)
     return edge_count

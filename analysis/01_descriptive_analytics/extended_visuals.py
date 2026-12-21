@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from figure_export import show_figures
 from IPython.display import Markdown, display
 from visuals import COLORS, groups, integer_ticks
 
@@ -20,7 +21,7 @@ def empty(ax, message="Нет данных"):
 
 
 def finish(fig):
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
@@ -187,7 +188,7 @@ def distributions(frame, field, title, percentile=0.95):
     fig.suptitle(f"{title}: функция распределения", fontsize=14)
     box_fig.suptitle(f"{title}: медиана, квартили и разброс", fontsize=14)
     show_table(title, pd.DataFrame(stats))
-    plt.show()
+    show_figures()
     plt.close(fig)
     plt.close(box_fig)
 

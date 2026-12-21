@@ -4,10 +4,14 @@ from pathlib import Path
 from textwrap import fill
 
 import matplotlib.pyplot as plt
+import networkx as nx
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from figure_export import show_figures
 from figure_style import BLUE, INK, apply_style, histogram
+from graph_labels import compact_name
+from graph_overview import community_colors
 from matplotlib.collections import LineCollection
 
 apply_style()
@@ -53,7 +57,7 @@ def distribution(values, label, unit="Nodes"):
         histogram(ax, data)
         ax.set(title=subtitle, xlabel=metric.capitalize(), ylabel=unit)
     fig.suptitle(title)
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
@@ -95,7 +99,7 @@ def distance_plot(directory):
             .99, .04, f"{len(state['x']):,} display points",
             transform=ax.transAxes, ha="right", va="bottom", fontsize=8, color="#555555",
         )
-        plt.show()
+        show_figures()
         plt.close(fig)
 
 
@@ -135,99 +139,106 @@ def heatmap(table, title, xlabel, ylabel):
     ax.set(title=f"{graph_title(name)} | {description}" if sep else title,
            xlabel=xlabel, ylabel=ylabel)
     ax.tick_params(axis="both", labelrotation=0)
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
-def local_graph(nodes, edges, name, seed):
-    """Draw a radial ego network with all links and non-overlapping name columns."""
+LOCAL_LABELS = {
+    "coauthors": ("unique coauthors in the full graph", "shared publications"),
+    "codevelopers": ("unique fellow developers in the full graph", "shared repositories"),
+    "repositories_authors": ("repositories with shared authors in the full graph", "shared publication authors"),
+    "repositories_developers": ("repositories with shared developers in the full graph", "shared developers"),
+}
+
+
+def local_graph(nodes, edges, name, seed, *, full_groups=None, full_edge_count=None):
+    """Draw a weighted spring layout with external labels for every neighbour."""
     rows = nodes[nodes.graph.eq(name)].copy()
     if rows.empty:
         return
     rows["node_id"] = rows.node_id.astype(str)
     rows = rows.set_index("node_id")
     centrality = pd.to_numeric(rows.betweenness, errors="coerce").fillna(0).clip(lower=0)
-    groups = pd.to_numeric(rows.community_id, errors="coerce").fillna(-1).astype(int)
+    groups = rows.community_id.astype(int)
     marked = rows.index[rows.center.eq(True)]
     root = marked[0] if len(marked) else centrality.idxmax()
     link_rows = edges[edges.graph.eq(name)] if not edges.empty else edges
     links = [(str(r.source_id), str(r.target_id), float(r.weight))
              for r in link_rows.itertuples(index=False)]
-    sizes = 30 + 120 * centrality / max(float(centrality.max()), 1e-15)
-    # Keep each Louvain group contiguous on the ring.
-    neighbours = sorted((n for n in rows.index if n != root),
-                        key=lambda n: (groups[n], -centrality[n], n))
-    halves = (neighbours[: (len(neighbours) + 1) // 2], neighbours[(len(neighbours) + 1) // 2 :][::-1])
-    positions = {root: np.zeros(2)}
-    for side, half in zip((-1, 1), halves, strict=True):
-        if not half:
-            continue
-        angles = np.linspace(np.pi * .45, -np.pi * .45, len(half)) if len(half) > 1 else [0]
-        for node, angle in zip(half, angles, strict=True):
-            positions[node] = np.array([side * np.cos(angle), np.sin(angle)])
-    palette = plt.get_cmap("tab20")
-    order = groups.value_counts().index.tolist()
-    colors = {g: palette((i % 10) * 2 + (i // 10) % 2) for i, g in enumerate(order)}
-
-    def node_name(node):
-        value = rows.at[node, "name"] if "name" in rows else None
-        return str(value).strip() if pd.notna(value) and str(value).strip() else "ID " + node
-
-    fig, ax = plt.subplots(figsize=(11, 6.7), layout="none")
-    fig.subplots_adjust(left=.025, right=.975, top=.86, bottom=.19)
-    fig.suptitle(f"{graph_title(name)} | strongest direct neighbours", y=.97)
-    ax.set_title(f"{node_name(root)}   ·   {len(rows):,} nodes / {len(links):,} edges",
-                 fontsize=11, pad=8)
-    max_weight = max((w for _, _, w in links), default=1)
     if any(not np.isfinite(w) or w <= 0 for _, _, w in links):
         raise ValueError("Expected finite positive collaboration weights")
-    for incident in (False, True):
-        selected = [(a, b, w) for a, b, w in links if (root in (a, b)) == incident]
-        ax.add_collection(LineCollection(
-            [(positions[a], positions[b]) for a, b, _ in selected],
-            linewidths=[.3 + 2 * np.sqrt(w / max_weight) for _, _, w in selected],
-            colors=BLUE if incident else "#64748b",
-            alpha=.5 if incident else .07, zorder=1 if incident else 0,
-        ))
+    graph = nx.Graph()
+    graph.add_nodes_from(rows.index)
+    graph.add_weighted_edges_from(links)
+    positions = nx.spring_layout(graph, seed=seed, weight="weight", iterations=250,
+                                k=1.6 / np.sqrt(len(rows)), scale=1)
+    colors, _ = community_colors(groups if full_groups is None else full_groups)
+    order = groups.value_counts().index.tolist()
+    sizes = 28 + 100 * centrality / max(float(centrality.max()), 1e-15)
+    person = name in {"coauthors", "codevelopers"}
+
+    def node_label(node, *, focal=False):
+        value = rows.at[node, "name"] if "name" in rows else None
+        label = compact_name(value, person)
+        degree = int(rows.at[node, "degree"])
+        weight = "n/a" if focal else f"{graph[root][node]['weight']:.8g}"
+        return f"{label} ({degree}, {weight})"
+
+    neighbours = sorted((n for n in rows.index if n != root), key=lambda n: (positions[n][0], n))
+    halves = (neighbours[:(len(neighbours) + 1) // 2], neighbours[(len(neighbours) + 1) // 2:])
+    label_text = {}
+    for node in neighbours:
+        text = node_label(node)
+        if list(colors.values()).count(colors[groups[node]]) > 1:
+            text = f"G{groups[node]}: {text}"
+        label_text[node] = fill(text, width=42, break_long_words=True, break_on_hyphens=False)
+    height = max(6.6, max((sum(label_text[n].count("\n") + 1.45 for n in half)
+                           for half in halves), default=0) * .19 + 1.9)
+    fig = plt.figure(figsize=(12.6, height), layout="none")
+    fig.set_layout_engine("none")
+    ax = fig.add_axes((.025, .19, .95, .65))
+    fig.suptitle(f"{graph_title(name)} | Local subgraph", y=.97)
+    node_count = f"{len(rows):,}" if full_groups is None else f"{len(rows):,} of {len(full_groups):,}"
+    edge_count = f"{len(links):,}" if full_edge_count is None else f"{len(links):,} of {full_edge_count:,}"
+    fig.text(.5, .91, f"Focal node: {node_label(root, focal=True)} · {node_count} nodes · {edge_count} edges",
+             ha="center", va="top", fontsize=10)
+    max_weight = max((w for _, _, w in links), default=1)
+    ax.add_collection(LineCollection(
+        [(positions[a], positions[b]) for a, b, _ in links],
+        linewidths=[.22 + .85 * np.sqrt(w / max_weight) for _, _, w in links],
+        colors="#77828e", alpha=1, zorder=1,
+    ))
     for node, (x, y) in positions.items():
-        ax.scatter(x, y, s=max(105, sizes[node] * 1.5) if node == root else sizes[node],
-                   color=colors[groups[node]], edgecolors=INK if node == root else "white",
-                   linewidths=1.8 if node == root else .8, zorder=3)
+        ax.scatter(x, y, s=max(95, sizes[node]) if node == root else sizes[node],
+                   color=colors[groups[node]], edgecolors="#17212b" if node == root else "white",
+                   linewidths=2 if node == root else .7, zorder=3)
     for side, half in zip((-1, 1), halves, strict=True):
         if not half:
             continue
-        label_y = np.linspace(.98, -.98, len(half)) if len(half) > 1 else [0]
+        half = sorted(half, key=lambda n: (-positions[n][1], n))
+        lines = np.array([label_text[n].count("\n") + 1 for n in half])
+        heights = lines + .45
+        label_y = 1.03 - 2.06 * (heights.cumsum() - heights / 2) / heights.sum()
         for node, y in zip(half, label_y, strict=True):
             x0, y0 = positions[node]
-            ax.plot([x0, side * 1.10, side * 1.19], [y0, y, y],
-                    color=colors[groups[node]], linewidth=.65, alpha=.72, zorder=2)
-            label = node_name(node)
-            words = label.split()
-            if name in {"coauthors", "codevelopers"} and len(words) == 3 and all(
-                word[0] in "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ" for word in words
-            ):
-                label = f"{words[0]} {words[1][0]}. {words[2][0]}."
-            if len(label) > 35:
-                label = label[:34] + "…"
-            label = fill(label, width=35, break_long_words=True)
-            if len(order) > 8:
-                label += f" [{groups[node]}]"
-            ax.text(side * 1.24, y, label, ha="left" if side > 0 else "right", va="center",
-                    fontsize=8.4, color=INK, linespacing=1.0)
+            ax.plot([x0, side * 1.13, side * 1.22], [y0, y, y],
+                    color=colors[groups[node]], linewidth=.7, zorder=2)
+            ax.text(side * 1.26, y, label_text[node], ha="left" if side > 0 else "right", va="center",
+                    fontsize=8.5, color=INK, linespacing=1.05)
     if len(order) == 1:
-        group_note = f"All nodes belong to Louvain group {order[0]}"
-        fig.text(.5, .105, group_note, ha="center", fontsize=9)
+        fig.text(.5, .11, f"All local nodes belong to Louvain group {order[0]}", ha="center", fontsize=9)
     elif len(order) <= 8:
         handles = [plt.Line2D([], [], marker="o", linestyle="none", color=colors[g],
                               label=f"Group {g} ({int((groups == g).sum())} nodes)") for g in order]
         fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(.5, .065),
                    ncol=min(4, len(order)), title="Louvain groups in this view", fontsize=8)
     else:
-        fig.text(.5, .105, "Bracketed numbers identify Louvain groups", ha="center", fontsize=9)
-    ax.set(xlim=(-2.45, 2.45), ylim=(-1.09, 1.09), aspect="equal")
+        fig.text(.5, .11, "G-number identifies groups sharing the gray color.", ha="center", fontsize=9)
+    ax.set(xlim=(-2.65, 2.65), ylim=(-1.12, 1.12))
     ax.set_axis_off()
-    fig.text(.5, .015, "Node area: scaled betweenness · Line width: collaboration weight · Blue lines: focal links\n"
-             "Radial layout: geometric distances carry no metric meaning.",
-             ha="center", va="bottom", fontsize=8, color="#526478")
-    plt.show()
+    degree_label, weight_label = LOCAL_LABELS[name]
+    fig.text(.5, .015, f"Name ({degree_label}, {weight_label} with focal node) · n/a: no self-edge\n"
+             f"Node area: scaled betweenness · Edge width: number of {weight_label} · Weighted spring layout",
+             ha="center", va="bottom", fontsize=9, color=INK)
+    show_figures()
     plt.close(fig)

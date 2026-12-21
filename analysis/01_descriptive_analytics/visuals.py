@@ -7,6 +7,7 @@ from textwrap import fill
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from figure_export import show_figures
 from figure_style import COLORS, apply_style, histogram
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
@@ -139,7 +140,7 @@ def group_overview(df, unit="объектов", definition=None):
     ax.set_ylabel("")
     integer_ticks(ax, "x")
     ax.grid(axis="y", visible=False)
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
@@ -235,7 +236,7 @@ def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объ
         if cutoff is None and len(batch) % 2:
             axes[-1, -1].set_axis_off()
         fig.suptitle(title, fontsize=14, weight="medium")
-        plt.show()
+        show_figures()
         plt.close(fig)
 
 
@@ -272,7 +273,7 @@ def category_bars(df, field, title, *, top=12):
     for ax in axes.flat[len(parts):]:
         ax.set_axis_off()
     fig.suptitle(title, fontsize=14, weight="medium")
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
@@ -290,7 +291,7 @@ def bar_counts(df, key, value, title, top=12):
     ax.set_title(title)
     integer_ticks(ax, "x")
     ax.grid(axis="y", visible=False)
-    plt.show()
+    show_figures()
     plt.close(fig)
 
 
@@ -348,5 +349,5 @@ def coverage(df, columns, title):
             fontsize=9,
         )
     ax.grid(axis="y", visible=False)
-    plt.show()
+    show_figures()
     plt.close(fig)
