@@ -2,30 +2,19 @@
 
 from __future__ import annotations
 
+from textwrap import fill
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
+from figure_style import COLORS, apply_style, histogram
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
-from config import CONFIG, ROOT, TABLES, table_filename  # noqa: E402
+from config import ROOT, TABLES, table_filename
 
 DATA = TABLES
-COLORS = ("#1f77b4", "#0046ff", "#d97706", "#777777")
-sns.set_theme(
-    style="whitegrid",
-    font="DejaVu Sans",
-    rc={
-        "figure.dpi": CONFIG["visualization"]["dpi"],
-        "savefig.dpi": CONFIG["visualization"]["savefig_dpi"],
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "grid.alpha": 0.14,
-        "figure.facecolor": "white",
-    },
-)
-
+apply_style()
 
 def load(name):
     df = pd.read_parquet(DATA / table_filename(name))
@@ -133,11 +122,11 @@ def group_overview(df, unit="объектов", definition=None):
         ]
     display(Markdown("**Состав выборки по критерию принадлежности к ИТМО**"))
     display(pd.DataFrame(rows))
-    fig, ax = plt.subplots(figsize=(10.5, max(2.7, 0.62 * len(rows) + 1.4)), layout="constrained")
+    fig, ax = plt.subplots(figsize=(8.6, max(2.3, 0.46 * len(rows) + 1.2)), layout="constrained")
     counts = [r[f"Число {unit}"] for r in rows]
     bars = ax.barh([r["Группа"] for r in rows], counts, color=COLORS[1 : 1 + len(rows)])
     ax.invert_yaxis()
-    ax.set_xlim(0, max(counts + [1]) * 1.2)
+    ax.set_xlim(0, max(counts + [1]) * 1.35)
     for bar, row in zip(bars, rows, strict=False):
         ax.text(
             bar.get_width() + max(counts + [1]) * 0.015,
@@ -199,44 +188,15 @@ def _empty(ax, title):
     ax.set_axis_off()
 
 
-def _distribution(ax, values, color, year=False):
+def _distribution(ax, values, color, year=False, reference=None):
     v = pd.to_numeric(values, errors="coerce").dropna()
     if v.empty:
         _empty(ax, "n = 0")
         return
-    ints = bool(np.all(np.isclose(v, np.rint(v))))
-    counts = v.value_counts().sort_index()
-    if ints and (v.max() - v.min() <= 24 or year):
-        xs = counts.index.to_numpy(dtype=int)
-        bars = ax.bar(xs, counts.values, width=0.82, color=color)
-        ticks = np.arange(xs.min(), xs.max() + 1) if xs.max() - xs.min() <= 24 else xs
-        ax.set_xticks(ticks, [fmt(x, year=year) for x in ticks])
-        if len(ticks) > 10:
-            ax.tick_params(axis="x", labelsize=8, rotation=45 if year else 0)
-        ax.bar_label(bars, padding=2, fontsize=8)
-        ax.set_xlim(xs.min() - 0.6, xs.max() + 0.6)
-    elif ints:
-        width = max(1, int(np.ceil((v.max() - v.min() + 1) / 24)))
-        bins = np.arange(np.floor(v.min()) - 0.5, np.ceil(v.max()) + width + 0.5, width)
-        sns.histplot(v, bins=bins, ax=ax, color=color, edgecolor="white")
-        integer_ticks(ax, "x")
-    else:
-        sns.histplot(v, bins="auto", ax=ax, color=color, edgecolor="white")
-    ax.set_ylim(0, max(ax.get_ylim()[1], 1) * 1.12)
-    ax.legend(
-        [Patch(facecolor="white", edgecolor="none")],
-        [med_label(float(v.median()), year=year)],
-        loc="lower right",
-        bbox_to_anchor=(1, 1.01),
-        fontsize=9,
-        framealpha=0.9,
-        handlelength=0,
-        handletextpad=0,
-        borderpad=0.4,
-    )
-    ax.grid(axis="x", visible=False)
-    integer_ticks(ax, "y")
-    sns.despine(ax=ax)
+    histogram(ax, v, color, year=year, reference=reference)
+    ax.text(.98, .96, med_label(float(v.median()), year=year),
+            transform=ax.transAxes, ha="right", va="top", fontsize=8,
+            bbox={"facecolor": "white", "edgecolor": "none", "alpha": .92, "pad": 2})
 
 
 def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объектов", percentile=None, xlabel=None):
@@ -248,35 +208,35 @@ def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объ
     if cutoff is not None and (cutoff >= v.max() or v[v <= cutoff].nunique() < 2):
         cutoff = None
     parts = groups(df)
-    if cutoff is None:
+    batches = [parts] if cutoff is None else [parts[i:i + 2] for i in range(0, len(parts), 2)]
+    for batch in batches:
         ncols = 2
-        nrows = int(np.ceil(len(parts) / ncols))
-    else:
-        ncols, nrows = 2, len(parts)
-    fig, axes = plt.subplots(nrows, ncols, figsize=(15, 4.9 * nrows + 0.5), squeeze=False, layout="constrained")
-    for i, (name, part) in enumerate(parts):
-        values = pd.to_numeric(part[column], errors="coerce").dropna()
-        views = [("Полный диапазон", values)]
-        if cutoff is not None:
-            views.append((f"До P{percentile * 100:g}: {cutoff:g}", values[values <= cutoff]))
-        for j, (label, shown) in enumerate(views):
-            ax = axes[i, j] if cutoff is not None else axes[i // ncols, i % ncols]
-            if shown.empty:
-                _empty(ax, f"{name}\n{label}: нет данных")
-                continue
-            _distribution(ax, shown, COLORS[i % len(COLORS)], year=year)
-            ax.set_title(
-                f"{name} | {label}\nПоказано: {fmt(len(shown))}; за пределами: {fmt(len(values) - len(shown))}",
-                fontsize=10,
-                pad=30,
-            )
-            ax.set_ylabel(f"Число {unit}")
-            ax.set_xlabel(xlabel or column)
-    if cutoff is None and len(parts) % 2:
-        axes[-1, -1].set_axis_off()
-    fig.suptitle(title, fontsize=15, weight="bold")
-    plt.show()
-    plt.close(fig)
+        nrows = int(np.ceil(len(batch) / ncols)) if cutoff is None else len(batch)
+        fig, axes = plt.subplots(nrows, ncols, figsize=(10.5, 2.85 * nrows + .25),
+                                 squeeze=False, layout="constrained")
+        for i, (name, part) in enumerate(batch):
+            values = pd.to_numeric(part[column], errors="coerce").dropna()
+            views = [("Полный диапазон", values, v)]
+            if cutoff is not None:
+                views.append((f"До P{percentile * 100:g}: {cutoff:g}", values[values <= cutoff], v[v <= cutoff]))
+            for j, (label, shown, reference) in enumerate(views):
+                ax = axes[i, j] if cutoff is not None else axes[i // ncols, i % ncols]
+                if shown.empty:
+                    _empty(ax, f"{name}\n{label}: нет данных")
+                    continue
+                color = COLORS[next(k for k, (group_name, _) in enumerate(parts) if group_name == name)]
+                _distribution(ax, shown, color, year=year, reference=reference)
+                ax.set_title(
+                    f"{name} | {label}\nПоказано: {fmt(len(shown))}; за пределами: {fmt(len(values) - len(shown))}",
+                    fontsize=10, pad=8,
+                )
+                ax.set_ylabel(f"Число {unit}")
+                ax.set_xlabel(xlabel or column)
+        if cutoff is None and len(batch) % 2:
+            axes[-1, -1].set_axis_off()
+        fig.suptitle(title, fontsize=14, weight="medium")
+        plt.show()
+        plt.close(fig)
 
 
 def compare_stats(df, metric):
@@ -285,8 +245,11 @@ def compare_stats(df, metric):
 
 def category_bars(df, field, title, *, top=12):
     parts = groups(df)
-    fig, axes = plt.subplots(1, len(parts), figsize=(max(8, 4.8 * len(parts)), 5), squeeze=False, layout="constrained")
-    for i, ((name, part), ax) in enumerate(zip(parts, axes[0], strict=False)):
+    nrows = int(np.ceil(len(parts) / 2))
+    count = min(top, max(part[field].nunique(dropna=False) for _, part in parts))
+    fig, axes = plt.subplots(nrows, 2, figsize=(10.5, max(2.5, .40 * count + 1.1) * nrows),
+                             squeeze=False, layout="constrained")
+    for i, ((name, part), ax) in enumerate(zip(parts, axes.flat, strict=False)):
         if part.empty:
             _empty(ax, f"{name}; n = 0")
             continue
@@ -298,7 +261,7 @@ def category_bars(df, field, title, *, top=12):
             .value_counts()
             .head(top)
         )
-        bars = ax.barh(counts.index, counts.values, color=COLORS[i % len(COLORS)])
+        bars = ax.barh([fill(str(label), 23) for label in counts.index], counts.values, height=.62, color=COLORS[i % len(COLORS)])
         ax.invert_yaxis()
         ax.bar_label(bars, padding=3, fontsize=9)
         ax.set_xlim(0, max(1, counts.max() * 1.25))
@@ -306,15 +269,19 @@ def category_bars(df, field, title, *, top=12):
         ax.set_title(f"{name}; n = {len(part)}", fontsize=10)
         integer_ticks(ax, "x")
         ax.grid(axis="y", visible=False)
-    fig.suptitle(title, fontsize=15, weight="bold")
+    for ax in axes.flat[len(parts):]:
+        ax.set_axis_off()
+    fig.suptitle(title, fontsize=14, weight="medium")
     plt.show()
     plt.close(fig)
 
 
 def bar_counts(df, key, value, title, top=12):
     sample = df.nlargest(top, value).sort_values(value, ascending=False)
-    fig, ax = plt.subplots(figsize=(12, max(3.5, 0.5 * len(sample))), layout="constrained")
-    bars = ax.barh(sample[key].astype(str), sample[value], color=COLORS[0])
+    if sample.empty:
+        return
+    fig, ax = plt.subplots(figsize=(8.8, max(2.6, 0.36 * len(sample) + 1.2)), layout="constrained")
+    bars = ax.barh([fill(str(v), 42) for v in sample[key]], sample[value], color=COLORS[0])
     ax.invert_yaxis()
     ax.bar_label(bars, padding=3)
     ax.set_xlim(0, max(1, sample[value].max() * 1.18))
@@ -355,7 +322,7 @@ def coverage(df, columns, title):
         count = int(present.sum())
         rows.append((field, 100 * count / len(df) if len(df) else 0, count, required.get(field)))
     rows.sort(key=lambda item: (-item[1], item[0]))
-    fig, ax = plt.subplots(figsize=(10.8, max(2.4, len(rows) * 0.42 + 1)), layout="constrained")
+    fig, ax = plt.subplots(figsize=(8.8, max(2.4, len(rows) * 0.34 + 1)), layout="constrained")
     palette = {True: "#2784bd", False: "#b3d6eb", None: "#d4e6f2"}
     for i, (_field, share, count, required_flag) in enumerate(rows):
         ax.barh(i, share, 0.72, color=palette[required_flag])

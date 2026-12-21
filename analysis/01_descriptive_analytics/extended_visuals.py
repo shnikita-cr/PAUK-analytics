@@ -26,7 +26,7 @@ def finish(fig):
 
 def correlation_report(frame, fields, title):
     labels = list(fields.values())
-    fig, axes = plt.subplots(2, 2, figsize=(17, 13), layout="constrained")
+    fig, axes = plt.subplots(2, 2, figsize=(max(7.8, min(13, 4 + len(labels)*.85)), max(5.5, min(11, 3 + len(labels)*.61))), layout="constrained")
     for ax, (name, part) in zip(axes.flat, groups(frame), strict=True):
         values = part[list(fields)].apply(pd.to_numeric, errors="coerce").rename(columns=fields)
         counts = values.notna().astype(int).T @ values.notna().astype(int)
@@ -67,7 +67,7 @@ def correlation_report(frame, fields, title):
         shrink=0.7,
         label="ρ Спирмена",
     )
-    fig.suptitle(title, size=17)
+    fig.suptitle(title, size=14)
     finish(fig)
 
 
@@ -76,7 +76,7 @@ def scatter_pairs(frame, x, y, xlabel, ylabel, percentile=0.95):
     limits = values.quantile(percentile)
     cropped = values.le(limits).all(axis=1)
     zoom = bool((~cropped).any() and values[cropped][x].nunique() > 1 and values[cropped][y].nunique() > 1)
-    fig, axes = plt.subplots(4, 2 if zoom else 1, figsize=(15 if zoom else 9, 17), squeeze=False, layout="constrained")
+    fig, axes = plt.subplots(4, 2 if zoom else 1, figsize=(10.7 if zoom else 7.5, 11.5), squeeze=False, layout="constrained")
     for i, (name, part) in enumerate(groups(frame)):
         pair = part[[x, y]].dropna()
         views = [("Полный диапазон", pair)]
@@ -90,7 +90,7 @@ def scatter_pairs(frame, x, y, xlabel, ylabel, percentile=0.95):
                 empty(ax)
             else:
                 sns.scatterplot(
-                    data=view, x=x, y=y, color=COLORS[i], s=52, alpha=0.65, linewidth=0.4, edgecolor="white", ax=ax
+                    data=view, x=x, y=y, color=COLORS[i], s=15, alpha=0.35, linewidth=0, rasterized=True, edgecolor="white", ax=ax
                 )
                 # Common ranges support direct comparison between groups.
                 for field, setter in [(x, ax.set_xlim), (y, ax.set_ylim)]:
@@ -100,13 +100,13 @@ def scatter_pairs(frame, x, y, xlabel, ylabel, percentile=0.95):
                 integer_ticks(ax, "y")
             ax.set_xlabel(xlabel)
             ax.set_ylabel(ylabel)
-    fig.suptitle(f"{ylabel} и {xlabel}", size=16)
+    fig.suptitle(f"{ylabel} и {xlabel}", size=14)
     finish(fig)
 
 
 def concentration(frame, field, title):
     rows = []
-    fig, ax = plt.subplots(figsize=(9, 5.5), layout="constrained")
+    fig, ax = plt.subplots(figsize=(8, 4.3), layout="constrained")
     ax.plot([0, 100], [0, 100], ls="--", lw=1, color="#999999", label="Равномерное распределение")
     for i, (name, part) in enumerate(groups(frame)):
         s = np.sort(pd.to_numeric(part[field], errors="coerce").dropna().to_numpy(dtype=float))
@@ -150,54 +150,50 @@ def distributions(frame, field, title, percentile=0.95):
         return
     cap = values.quantile(percentile)
     zoom = cap < values.max() and values[values.le(cap)].nunique() >= 2
-    fig, axes = plt.subplots(2, 2 if zoom else 1, figsize=(17 if zoom else 11, 9), squeeze=False, layout="constrained")
-    for j in range(axes.shape[1]):
-        limit = cap if j else values.max()
-        ax, box = axes[:, j]
-        samples, labels, colors = [], [], []
-        for i, (name, part) in enumerate(groups(frame)):
+    limits = [values.max(), cap] if zoom else [values.max()]
+    subtitles = ["Полный диапазон", f"До P{percentile * 100:g} = {cap:g}"] if zoom else ["Полный диапазон"]
+    parts = groups(frame)
+    fig, axes = plt.subplots(1, len(limits), figsize=(10.5 if zoom else 7.5, 3.8),
+                             squeeze=False, layout="constrained")
+    box_fig, boxes = plt.subplots(1, len(limits), figsize=(10.5 if zoom else 7.5, 2.9),
+                                  squeeze=False, layout="constrained", sharey=True)
+    stats = []
+    for j, (limit, subtitle) in enumerate(zip(limits, subtitles, strict=True)):
+        ax, box = axes[0, j], boxes[0, j]
+        for i, (name, part) in enumerate(parts):
             s = part[field].dropna()
             view = s[s.le(limit)]
-            if view.empty:
-                labels.append(f"{name}: нет данных")
-            else:
-                labels.append(f"{name}: {len(view)}; исключено {len(s) - len(view)}")
-                sns.ecdfplot(
-                    x=view, stat="proportion", ax=ax, color=COLORS[i], lw=2, label=f"{name}; медиана {view.median():g}"
-                )
-            samples.append(view.to_numpy())
-            colors.append(COLORS[i])
-        subtitle = f"До P{percentile * 100:g} = {cap:g}" if j else "Полный диапазон"
-        ax.set_title(f"Эмпирическая функция распределения: {subtitle}")
-        ax.set_xlabel(title)
-        ax.set_ylabel("Доля показанных объектов")
-        ax.legend(fontsize=8, loc="lower right")
-        integer_ticks(ax, "x")
-        integer_ticks(box, "x")
-        for i, sample in enumerate(samples):
-            if len(sample):
-                sns.boxplot(
-                    x=sample,
-                    ax=box,
-                    color=colors[i],
-                    width=0.45,
-                    flierprops={"markersize": 2, "alpha": 0.35},
-                    positions=[i],
-                    orient="h",
-                    native_scale=True,
-                )
-        box.set_yticks(range(len(labels)), labels, fontsize=9)
-        box.set_ylim(len(labels) - 0.5, -0.5)
-        box.set_title(f"Размах, медиана и квартили: {subtitle}")
-        box.set_xlabel(title)
-        box.set_xlim(-max(0.2, limit * 0.03), max(1, limit * 1.05))
-        ax.set_xlim(box.get_xlim())
-    fig.suptitle(title, fontsize=16)
-    finish(fig)
+            stats.append({"Группа": name, "Диапазон": subtitle, "Показано": len(view),
+                          "За пределами": len(s) - len(view), "Медиана": view.median()})
+            if len(view):
+                sns.ecdfplot(x=view, stat="percent", ax=ax, color=COLORS[i], lw=1.9, label=name)
+                box.boxplot(view.to_numpy(), positions=[i], vert=False, patch_artist=True,
+                            widths=.48, boxprops={"facecolor": COLORS[i], "alpha": .7},
+                            medianprops={"color": "#243447"},
+                            flierprops={"markersize": 2, "alpha": .30}, manage_ticks=False)
+        ax.set(title=subtitle, xlabel=title, ylabel="Доля объектов, %", ylim=(0, 102))
+        box.set(title=subtitle, xlabel=title)
+        box.set_yticks(range(len(parts)), [name for name, _ in parts], fontsize=8)
+        box.set_ylim(len(parts) - .5, -.5)
+        left = min(0, values.min())
+        right = max(left + 1, limit)
+        for panel in (ax, box):
+            panel.set_xlim(left - (right - left) * .03, right + (right - left) * .04)
+            integer_ticks(panel, "x")
+    from matplotlib.lines import Line2D
+
+    handles = [Line2D([], [], color=COLORS[i], label=name) for i, (name, _) in enumerate(parts)]
+    fig.legend(handles=handles, loc="outside lower center", ncol=2, fontsize=8)
+    fig.suptitle(f"{title}: функция распределения", fontsize=14)
+    box_fig.suptitle(f"{title}: медиана, квартили и разброс", fontsize=14)
+    show_table(title, pd.DataFrame(stats))
+    plt.show()
+    plt.close(fig)
+    plt.close(box_fig)
 
 
 def yearly_chart(tables, title, unit):
-    fig, axes = plt.subplots(2, 2, figsize=(15, 8), layout="constrained")
+    fig, axes = plt.subplots(2, 2, figsize=(10.8, 6.3), layout="constrained")
     max_value = max([int(d[unit].max()) for _, d in tables if len(d)] + [1])
     for i, (ax, (group, table)) in enumerate(zip(axes.flat, tables, strict=True)):
         if table.empty:
@@ -210,5 +206,5 @@ def yearly_chart(tables, title, unit):
         ax.set_title(group, fontsize=11)
         ax.set_xlabel("Год публикации")
         ax.set_ylabel(unit)
-    fig.suptitle(title, fontsize=16)
+    fig.suptitle(title, fontsize=14)
     finish(fig)
