@@ -80,3 +80,19 @@ def from_stage_one(snapshot):
     departments = records(root / "fields" / "Department__1.jsonl")
     links = records(root / "relationships" / "PRODUCED_BY__1.jsonl")
     return department_topics(publications, departments, [(r["from_id"], r["to_id"]) for r in links])
+
+
+def output_directory(snapshot):
+    from config import NEO4J, stage_data
+
+    return stage_data("01_descriptive_analytics") / snapshot.relative_to(NEO4J) / "department_topics"
+
+
+def save_stage_one(snapshot):
+    out = output_directory(snapshot)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, frame in zip(("fields", "coverage", "years"), from_stage_one(snapshot), strict=True):
+        destination = out / f"{name}.csv"
+        temporary = destination.with_suffix(".tmp")
+        frame.to_csv(temporary, index=False)
+        temporary.replace(destination)
