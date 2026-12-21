@@ -48,21 +48,17 @@ fill `data/tables/` and `data/<stage>/`), then the notebooks in name order.
 
 ### 01_descriptive_analytics
 
-1. `analysis/01_descriptive_analytics/extract.py` reads both databases and writes
-   `repositories.jsonl`, `persons.jsonl`, `publications.jsonl`, `repo_links.jsonl`,
-   `github_profiles.jsonl`, `graph_repositories.jsonl`,
-   `graph_persons_github.jsonl`, `graph_profiles.jsonl`, `implements.jsonl` and
-   `mentions.jsonl` into `data/tables/`.
-2. `extract_people.py` writes `authored.jsonl`, `person_departments.jsonl` and
-   `departments.jsonl`.
-3. `itmo_repos.py` writes `data/tables/repo_ownership.json`.
-4. `analysis/01_descriptive_analytics/openalex_people.py` writes
-   `data/tables/openalex_people.jsonl`.
-5. Notebooks in name order: `00_overview`, `01_counts`, `01_publication`,
-   `02_person`, `03_repository`, `04_github_profile`, `05_department`,
-   `06_organization`, `07_link_candidate`, `08_correlations`, `09_concentration`,
-   `10_temporal_analysis`, `11_scientific_activity`, `12_relationships`,
-   `13_department_topics`.
+Run `analysis/01_descriptive_analytics/run.py` before the notebooks. It runs
+`extract.py`, `extract_people.py`, `itmo_repos.py`, `openalex_people.py` and
+writes scientific tables and department topics under
+`data/01_descriptive_analytics/<connection hash>/<database>/<snapshot>/`.
+The extract scripts retain shared source tables in `data/tables/`.
+
+Notebooks in name order: `00_overview`, `01_counts`, `01_publication`,
+`02_person`, `03_repository`, `04_github_profile`, `05_department`,
+`06_organization`, `07_link_candidate`, `08_correlations`, `09_concentration`,
+`10_temporal_analysis`, `11_scientific_activity`, `12_relationships`,
+`13_department_topics`.
 
 Diagnostics: `validate_implements.py` (console only), `inventory.py` (needs
 `data/tables/forks_by_repo.json` from stage 03). `01_audit.py` runs after stages
@@ -92,11 +88,13 @@ Run `00_overview` through `06_snapshots` in numeric order. See
 3. `compare.py` (GitHub) writes `data/tables/fork_compare.json`.
 4. `prs.py` (GitHub) writes `data/tables/fork_pulls.json`.
 5. `classify.py` writes `data/03_reuse_methods/forks_classified.json`,
-   `data/03_reuse_methods/panel.json`, `data/01_descriptive_analytics/selection.json`
-   and `data/01_descriptive_analytics/selection-funnel.json`.
+   `data/03_reuse_methods/panel.json`, `data/03_reuse_methods/selection.json`
+   and `data/03_reuse_methods/selection-funnel.json`.
 6. `openalex_citations.py` (OpenAlex) writes `data/tables/openalex_cited_by.jsonl`.
 7. `corpus.py` (GitHub) writes `data/tables/corpus.jsonl`.
-8. `history.py` (GitHub) writes `data/tables/star_history.json`.
+8. `history.py` (GitHub) writes `data/03_reuse_methods/star_history.json` and
+   `data/03_reuse_methods/star_history_daily.csv`. The fork source retains each
+   fork ID and creation date in `data/tables/forks_by_repo.json`.
 9. `imports_deps/01_pypi_names.py` (PyPI) writes `data/03_reuse_methods/pypi_names.json`.
 10. `imports_deps/02_downstream.py` (GitHub) writes
     `data/03_reuse_methods/code_downstream.jsonl`.
@@ -110,20 +108,23 @@ git history into `data/source/github/cache/git_activity/`).
 
 ### 04_reuse_comparison
 
-No notebooks. `split.py` (console only), then `reuse_matrix.py` writes
-`data/04_reuse_comparison/reuse_matrix.csv`. `reuse_matrix.compute` is imported by
+No notebooks. `split.py` writes `repository_split.csv`; `reuse_matrix.py` writes
+`reuse_matrix.csv`, `repository_reuse_counts.csv` and `reuse_overlap.csv` under
+`data/04_reuse_comparison/`. `reuse_matrix.compute` is imported by
 the stage 08 report scripts and the final notebook.
 
 ### 05_social_analytics
 
-No notebooks. `contact_analysis.py` reads Neo4j through `neo4j_client.query`, so
-the stage 01 export must have run, and writes
-`data/source/github/cache/charts/`.
+No notebooks. Export `05_social_analytics` through `export_data.py`, then run
+`contact_analysis.py`. It reads the local query cache and writes
+`contacts_dataset.csv`, `correlations.csv` and figures under
+`data/05_social_analytics/<connection hash>/<database>/<snapshot>/`.
 
 ### 06_statistical_validation
 
-No notebooks. `sensitivity.py` writes
-`data/06_statistical_validation/sensitivity.md` after stage 03.
+No notebooks. `sensitivity.py` writes `sensitivity.csv`,
+`repository_signals.csv` and `sensitivity.md` under
+`data/06_statistical_validation/` after stage 03.
 
 ### 07_prediction
 
@@ -147,15 +148,16 @@ No notebooks. `sensitivity.py` writes
    `analysis/08_research_paper/pauk_scientific_answers.ipynb`. There is no `09`.
 7. `pauk_scientific_answers.ipynb` runs last.
 
-## Cross-folder artifacts
+## Cross-stage artifacts
 
-`analysis/03_reuse_methods/classify.py` is the only script that writes into another
-stage folder. It writes `data/01_descriptive_analytics/selection.json`, and
-`04_reuse_comparison/split.py`, `04_reuse_comparison/reuse_matrix.py`,
-`06_statistical_validation/sensitivity.py`, `03_reuse_methods/imports_deps/01_pypi_names.py`,
-`03_reuse_methods/imports_deps/02_downstream.py`, `08_research_paper/issue.py`, the
-stage 08 report scripts `01`, `02`, `04`, `05`, `06`, `08` and
-`pauk_scientific_answers.ipynb` read it. `report/07_interim.py` reads
-`selection-funnel.json`.
+Stage 03 owns the repository selection and its funnel (`selection.json` and
+`selection-funnel.json`). Re-run the local classification to create these
+files before stages 04, 06 and 08. Shared source data remain under
+`data/tables/`; each analysis writes its own result tables under its stage directory.
+
+Stage 07 assembles the prediction dataset from source and analytical tables.
+It determines the cutoff dates, selects features and handles missing values.
+Current graph statistics alone cannot establish a person's or repository's
+historical graph state.
 
 `analysis/07_5_graph_visualization/` is empty.
