@@ -19,7 +19,7 @@ from config import TABLES, stage_data  # noqa: E402
 DATA = TABLES
 OUT = stage_data("08_research_paper")
 
-selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 forks = [f for f in json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
 panel = json.loads(((stage_data("03_reuse_methods") / "panel.json")).read_text(encoding="utf-8"))
 repos = {row["repo_id"]: row for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8")) if row["repo_id"] in selection}

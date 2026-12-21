@@ -256,7 +256,7 @@ CELLS = [
         show_table(title, extended, enriched)
 
 
-    selection = jload((stage_data("01_descriptive_analytics") / "selection.json"))
+    selection = jload((stage_data("03_reuse_methods") / "selection.json"))
     sel_ids = set(selection["repo_ids"])
     owner_basis = selection.get("owner_basis", {})
 

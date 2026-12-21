@@ -72,7 +72,7 @@ def load_lines(name: str) -> list[dict]:
 def funnel() -> list[tuple[str, int]]:
     ownership = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
     itmo = sum(1 for row in ownership if row["is_itmo"])
-    gates = json.loads(((stage_data("01_descriptive_analytics") / "selection-funnel.json")).read_text(encoding="utf-8"))
+    gates = json.loads(((stage_data("03_reuse_methods") / "selection-funnel.json")).read_text(encoding="utf-8"))
     reasons = Counter(row["reason"] for row in gates if not row["included"])
     return [
         ("репозитории, связанные с публикациями", len(ownership)),

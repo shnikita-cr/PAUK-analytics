@@ -42,7 +42,7 @@ def main() -> None:
     ownership = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
     by_id = {row["id"]: row for row in ownership}
     mongo_repos = {row["id"]: row for row in load("repositories")}
-    selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 
     def label_of(row: dict) -> str:
         return f"{row['owner']}/{row['name']}"

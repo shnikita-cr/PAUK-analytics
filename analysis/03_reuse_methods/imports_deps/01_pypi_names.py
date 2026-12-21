@@ -50,7 +50,7 @@ def pypi_json(pkg: str) -> dict | None:
 
 
 def main() -> None:
-    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))
     urls = {}
     for line in (TABLES / "graph_repositories.jsonl").open(encoding="utf-8"):
         row = json.loads(line)

@@ -74,7 +74,7 @@ def T(headers: list[str], rows: list[list[object]]) -> list[str]:
 
 
 def gather() -> dict:
-    sel = jload(stage_data("01_descriptive_analytics") / "selection.json")
+    sel = jload(stage_data("03_reuse_methods") / "selection.json")
     sel_ids = set(sel["repo_ids"])
     repos = jlines(DATA / "graph_repositories.jsonl")
     repo = {r["id"]: r for r in repos}
@@ -165,7 +165,7 @@ def build_interim(ctx: dict) -> str:
           "- Сырое совпадение code search по имени модуля не считается доказанным заимствованием.",
           ""]
     L += ["## 2. Как собрана выборка", "",
-          "Правило: репозиторий связан с публикацией ИТМО; владелец связан с ИТМО (каталог организаций, автор связанной статьи, или ИТМО в логине/профиле); сам репозиторий не форк. Основание хранится в `data/01_descriptive_analytics/selection.json`.",
+          "Правило: репозиторий связан с публикацией ИТМО; владелец связан с ИТМО (каталог организаций, автор связанной статьи, или ИТМО в логине/профиле); сам репозиторий не форк. Основание хранится в `data/03_reuse_methods/selection.json`.",
           ""]
     L += T(["Ступень отбора", "Репозиториев", "Комментарий"], [
         ["репозитории, связанные с публикациями", len(ctx["own"]), "кандидаты из графа"],
@@ -261,7 +261,7 @@ def build_interim(ctx: dict) -> str:
         [4, "Досчитать графовые метрики (центральности/компоненты)", "ответ на RQ1/RQ5 частично"],
         [5, "Сравнить strict vs broad выборку (login_or_profile)", "чувствительность выводов"],
     ])
-    L += ["", "Источники: `data/01_descriptive_analytics/selection.json`, `data/03_reuse_methods/forks_classified.json`, `data/03_reuse_methods/code_downstream.jsonl`, `data/openalex_cited_by.jsonl`, `data/mentions.jsonl`, `data/01_descriptive_analytics/pipeline-audit.json`."]
+    L += ["", "Источники: `data/03_reuse_methods/selection.json`, `data/03_reuse_methods/forks_classified.json`, `data/03_reuse_methods/code_downstream.jsonl`, `data/openalex_cited_by.jsonl`, `data/mentions.jsonl`, `data/01_descriptive_analytics/pipeline-audit.json`."]
     return "\n".join(L) + "\n"
 
 

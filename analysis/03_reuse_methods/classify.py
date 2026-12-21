@@ -264,7 +264,7 @@ def main() -> None:
             "is_bot": is_bot,
         })
 
-    (stage_data("01_descriptive_analytics") / "selection.json").write_text(
+    (stage_data("03_reuse_methods") / "selection.json").write_text(
         json.dumps(
             {
                 "repo_ids": sorted(itmo_repos),
@@ -343,7 +343,7 @@ def main() -> None:
                 "target_pr_merged_next_year": int(bool(merged)),
             })
     (stage_data("03_reuse_methods") / "panel.json").write_text(json.dumps(panel, ensure_ascii=False, indent=1), encoding="utf-8")
-    (stage_data("01_descriptive_analytics") / "selection-funnel.json").write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")
+    (stage_data("03_reuse_methods") / "selection-funnel.json").write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")
     positives = [p for p in panel if p["target_next_year"] == 1]
     print(f"panel rows: {len(panel)}; positive rows: {len(positives)}; repos with a positive year: {len({p['repo_id'] for p in positives})}")
 
