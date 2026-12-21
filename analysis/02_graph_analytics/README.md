@@ -46,9 +46,8 @@ node_id within that capture; take entity_id and labels for cross-stage joins.
   fields or departments. Fractional topic shares sum to 100% over tagged works. Columns ending in _pct use the 0-100 scale.
   Topic similarity uses cosine similarity of those shares.
 - Current capture metrics carry time_basis=snapshot. The publication-year table
-  describes retrospective authorship only; it does not qualify for historical
-  prediction. Historical graph features need captures at the actual cutoff or
-  explicit availability dates.
+  describes retrospective authorship. Stage 07 determines feature availability
+  from capture dates and event dates.
 
 ## Verification
 
@@ -69,19 +68,19 @@ according to available RAM. All sources are processed without sampling.
 
 ### Restart and memory
 
-The stage builds one graph at a time and writes graph-specific CSV shards to
-`data/02_graph_analytics/<connection hash>/<database>/<snapshot>/.cache/`.
-The input fingerprint includes source files, calculation parameters, code and
-library versions. Completed graphs load their node metrics from disk; operation
-checkpoints retain PageRank, clustering, core numbers, communities and removal
-trials. The Brandes checkpoint path and fingerprint stay compatible.
+The stage builds one graph at a time and writes graph CSV shards to
+`data/02_graph_analytics/<connection hash>/<database>/<snapshot>/.cache/graphs-<hash>/`.
+The graph fingerprint includes source files, calculation parameters, graph modules
+and library versions. The final output fingerprint also includes table assembly
+code. Changes to table assembly leave graph shards intact. Operation checkpoints
+retain PageRank, clustering, core numbers, communities and removal trials.
+The Brandes checkpoint path and fingerprint stay compatible.
 
-Distance batches commit compressed Parquet files. DuckDB groups distinct
+Each distance batch writes a compressed Parquet histogram and a CSV of node statistics before the next batch. DuckDB groups distinct
 float64 distances with a 512 MB memory target, two threads and disk spill.
-A completed histogram replaces the batch files. Graphs with identical topology
+After both final CSVs exist, the script removes batch files. Graphs with identical topology
 share hop distributions, clustering and core numbers. Weighted distributions
-use a separate fingerprint. A restart repeats at most an unfinished distance
-batch or the final aggregation. The final CSV assembly streams the cached
+use a separate fingerprint. A restart skips batches that have both files and reuses completed histograms. The final CSV assembly streams the cached
 histograms and graph shards. Exact distributions can require substantial disk
 space; keep space for both the histograms and the final CSV.
 
@@ -91,31 +90,27 @@ without recalculating.
 ### Node-level distances
 
 `node_distances.csv` contains one row per node, graph, scope and distance type.
-`mean_distance`, `median_distance`, `std_distance` (over all nodes), `max_distance`,
+`mean_distance`, `median_distance`, `std_distance` (ddof=0 over reachable targets), `max_distance`,
 `reachable_count`, `reachable_ratio`, and unnormalized `harmonic_centrality`
 exclude self-distances and unreachable nodes. Isolates have empty distance
 statistics and zero reachability/harmonic centrality. Join by `node_id`, `graph`,
 `scope`, and `distance_type`. Use `scope=all` for full-network features.
-The source-code cache fingerprint changes with this update; existing Brandes
-checkpoints remain reusable, but old histogram-only caches cannot recover node
-statistics. Snapshot features must not be used to predict earlier events.
+A histogram alone cannot recover statistics for individual nodes.
 
-### Feature exports and operation cache
+### Node and team tables
 
-`node_features.csv` joins full-graph metrics with per-node distance statistics and
-component/community sizes. `repository_features.csv` combines team structure,
-repository centralities and author/developer/union aggregates (mean, median,
-max, sample std, coverage and community count). Union membership is deduplicated.
-Missing metrics remain missing. Snapshot stars/forks are excluded from this feature
-export; the existing analytical tables retain them. These exports are current
-snapshot features, explicitly ineligible for historical prediction.
+- `node_features.csv`: full-graph metrics, per-node distances and component/community sizes.
+- `repository_teams.csv`: counts of authors and developers, overlap, team structure,
+  and current stars/forks.
+- `team_members.csv`: repository and person IDs with author/developer flags.
+- `team_departments.csv`: team size per department and role.
+- `entities.csv`: mapping from capture-local node IDs to PAUK entity IDs.
 
-Graph-keyed operations live in `.cache/operations-v1` independently of the stage
-output fingerprint. On first use compatible legacy graph-keyed files are imported
-from local stage caches (assumes the same dependency versions for legacy distances).
-Existing Brandes checkpoints remain unchanged. Removal trials include the actual
-removed objects in their cache key. Stage shards and retrospective year summaries
-retain their input/code fingerprint. Completed histograms are preserved while
-missing individual distance statistics are calculated. Existing histogram-only
-batches cannot reconstruct individual statistics. For future changes to operation
-semantics, increment the corresponding operation cache version.
+Stage 07 can join these tables and aggregate member metrics by role at dataset
+assembly. Stage 02 retains missing values and current capture measurements.
+
+Graph-keyed operations live in `.cache/operations-v1` independently of the output
+fingerprint. Existing Brandes checkpoints remain intact. A completed distance
+histogram alone cannot restore node statistics; the script calculates missing
+node batches and keeps the histogram. Graph shards and retrospective year
+summaries use a graph-specific input fingerprint.

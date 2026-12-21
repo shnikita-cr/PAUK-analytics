@@ -11,14 +11,33 @@ import networkx as nx
 
 
 def graph_keys(graph):
-    topology = hashlib.sha256(repr((nx.__version__, graph.is_directed(), list(graph))).encode())
+    """Return process-stable topology and weighted-graph fingerprints.
+
+    NetworkX preserves insertion order, but graph construction can inherit
+    randomized set iteration. Sorting node and edge identities prevents a new
+    Python process from producing a different cache key for the same graph.
+    """
+    nodes = sorted(graph, key=repr)
+    topology = hashlib.sha256(
+        repr((nx.__version__, graph.is_directed(), nodes)).encode("utf-8")
+    )
     weights = hashlib.sha256()
-    for a, b, edge in graph.edges(data=True):
-        topology.update(repr((a, b)).encode())
-        weights.update(repr(edge["weight"]).encode())
+    edges = []
+    for source, target, attributes in graph.edges(data=True):
+        if not graph.is_directed() and repr(source) > repr(target):
+            source, target = target, source
+        edges.append((source, target, attributes["weight"]))
+    edges.sort(key=lambda edge: (repr(edge[0]), repr(edge[1])))
+    for source, target, weight in edges:
+        identity = repr((source, target)).encode("utf-8")
+        topology.update(identity)
+        topology.update(b"\n")
+        weights.update(identity)
+        weights.update(b"\0")
+        weights.update(repr(weight).encode("utf-8"))
         weights.update(b"\n")
     key = topology.hexdigest()
-    weights.update(key.encode())
+    weights.update(key.encode("ascii"))
     return key, weights.hexdigest()
 
 

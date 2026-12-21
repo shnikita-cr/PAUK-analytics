@@ -1,7 +1,9 @@
 """Full-source shortest-path distributions with disk-backed aggregation."""
 
+import os
+import shutil
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 from time import perf_counter
 
 import duckdb
@@ -34,8 +36,14 @@ COLUMNS = ("distance_type", "distance", "pairs", "sources", "reachable_pairs", "
 
 def _aggregate(directory, kind, count, destination):
     temporary = destination.with_suffix(".tmp")
-    with duckdb.connect(config={"memory_limit": "512MB", "threads": "2",
-                                "temp_directory": str(directory / "spill"),
+    spill_root = Path(os.environ.get("PAUK_DUCKDB_TEMP_DIR", Path(gettempdir()) / "pauk-duckdb"))
+    spill_root.mkdir(parents=True, exist_ok=True)
+    spill_directory = spill_root / f"{kind}-{directory.name.rsplit('-', 1)[-1]}"
+    spill_directory.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(config={"memory_limit": os.environ.get("PAUK_DUCKDB_MEMORY_LIMIT", "3GB"),
+                                "threads": "1",
+                                "max_temp_directory_size": os.environ.get("PAUK_DUCKDB_MAX_TEMP_SIZE", "20GB"),
+                                "temp_directory": str(spill_directory),
                                 "preserve_insertion_order": "false"}) as db:
         reachable = db.execute("SELECT COALESCE(SUM(pairs), 0) FROM read_parquet(?)",
                                [str(directory / "*.parquet")]).fetchone()[0]
@@ -52,6 +60,7 @@ def _aggregate(directory, kind, count, destination):
             ) TO ? (FORMAT CSV, HEADER)
         """, [str(directory / "*.parquet"), kind, count, reachable, count * (count - 1), str(temporary)])
     temporary.replace(destination)
+    shutil.rmtree(spill_directory, ignore_errors=True)
 
 
 def distance_files(graph, cache_dir):

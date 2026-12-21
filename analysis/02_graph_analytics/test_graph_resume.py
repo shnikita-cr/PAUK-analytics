@@ -56,6 +56,23 @@ class DistanceResumeTest(unittest.TestCase):
                 self.assertEqual(list(distance_files(graph, directory))[0], paths[0])
                 self.assertEqual(calculate.call_count, 2)
 
+    def test_resume_final_aggregation(self):
+        graph = nx.path_graph([str(i) for i in range(40)])
+        nx.set_edge_attributes(graph, 1.0, "weight")
+        with tempfile.TemporaryDirectory() as directory:
+            from graph_distances import _aggregate, shortest_path
+
+            with patch("graph_distances._aggregate", side_effect=MemoryError), self.assertRaises(MemoryError):
+                list(distance_files(graph, directory))
+            self.assertEqual(len(list(Path(directory).rglob("*.features.csv"))), 2)
+            self.assertEqual(len(list(Path(directory).rglob("*.parquet"))), 2)
+            with patch("graph_distances.shortest_path", wraps=shortest_path) as calculate:
+                with patch("graph_distances._aggregate", wraps=_aggregate):
+                    paths = list(distance_files(graph, directory))
+                self.assertEqual(calculate.call_count, 2)
+            with patch("graph_distances.shortest_path", side_effect=AssertionError("recomputed")):
+                self.assertEqual(paths, list(distance_files(graph, directory)))
+
     def test_node_features(self):
         graph = nx.path_graph(["a", "b", "c"])
         graph.add_node("isolated")

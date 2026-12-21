@@ -16,11 +16,11 @@ import pandas as pd
 from graph_cache import merge_csv, operation_directory
 from graph_data import collaboration_graph, load_capture
 from graph_distances import COLUMNS, FEATURE_COLUMNS
-from graph_features import node_features, repository_features
+from graph_features import node_features
 from graph_metrics import (
     structure,
 )
-from graph_stage import GRAPH_TABLES, process_graph
+from graph_stage import GRAPH_TABLES, complete_shard, process_graph
 from graph_teams import author_roles, repository_teams
 
 HERE = Path(__file__).resolve().parent
@@ -36,7 +36,7 @@ def output_directory():
     return stage_data("02_graph_analytics") / snapshot_directory().relative_to(NEO4J)
 
 
-def cache_directory(snapshot, out, params):
+def cache_directory(snapshot, out, params, *, graph_only=False):
     digest = hashlib.sha256()
     digest.update(json.dumps({k: v for k, v in params.items() if k != "betweenness_workers"},
                              sort_keys=True).encode())
@@ -46,12 +46,19 @@ def cache_directory(snapshot, out, params):
     paths = [stage / "nodes.jsonl", stage / "relationships.jsonl"]
     if not any(p.exists() for p in paths):
         paths = [snapshot / "exports" / "common" / kind / "All.jsonl" for kind in ("nodes", "relationships")]
-    paths += [ROOT / "analysis" / "itmo_github_orgs.json", HERE.parent / "01_descriptive_analytics" / "department_topics.py"]
-    paths += sorted(p for p in HERE.glob("*.py") if not p.name.startswith("test_") and p.name != "graph_visuals.py")
+    paths.append(ROOT / "analysis" / "itmo_github_orgs.json")
+    if graph_only:
+        paths += [HERE / name for name in (
+            "graph_cache.py", "graph_data.py", "graph_distances.py", "graph_metrics.py",
+            "graph_stage.py", "graph_teams.py",
+        )]
+    else:
+        paths.append(HERE.parent / "01_descriptive_analytics" / "department_topics.py")
+        paths += sorted(p for p in HERE.glob("*.py") if not p.name.startswith("test_") and p.name != "graph_visuals.py")
     for path in paths:
         with path.open("rb") as stream:
             digest.update(hashlib.file_digest(stream, "sha256").digest())
-    directory = out / ".cache" / digest.hexdigest()
+    directory = out / ".cache" / (("graphs-" if graph_only else "") + digest.hexdigest())
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -80,6 +87,7 @@ def main():
     params = json.loads((HERE / "network_parameters.json").read_text())
     cache = cache_directory(snapshot, out, params)
     shared = operation_directory(out / ".cache")
+    graph_cache = cache_directory(snapshot, out, params, graph_only=True)
     manifest_path = out / "manifest.json"
     if manifest_path.exists():
         previous = json.loads(manifest_path.read_text())
@@ -91,9 +99,15 @@ def main():
     print("Building networks", flush=True)
     networks = data.networks(params)
 
+    outputs = set()
+
     def save(name, rows):
         table = rows if isinstance(rows, pd.DataFrame) else pd.DataFrame(rows)
-        table.to_csv(out / f"{name}.csv", index=False)
+        destination = out / f"{name}.csv"
+        temporary = destination.with_suffix(".tmp")
+        table.to_csv(temporary, index=False)
+        temporary.replace(destination)
+        outputs.add(destination.name)
 
     save("entities", [data.identity(n) for n in sorted(data.nodes)])
     save("input_coverage", [
@@ -107,13 +121,14 @@ def main():
     with (out / "typed_relationships.jsonl").open("w", encoding="utf-8") as stream:
         for row in data.edges:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+    outputs.add("typed_relationships.jsonl")
     all_metrics = {}
     shards = []
     for name, build_graph in networks:
-        shard = cache / name
+        shard = graph_cache / name
         shard.mkdir(exist_ok=True)
         shards.append(shard)
-        if (shard / "complete").exists():
+        if complete_shard(shard, shared):
             print(f"{name}: cached", flush=True)
             metrics = pd.read_csv(shard / "metrics.csv", dtype={"node_id": str}, float_precision="round_trip")
             columns = ["node_id", "degree", "strength", "pagerank", "betweenness", "core_number",
@@ -126,8 +141,10 @@ def main():
     for name in GRAPH_TABLES:
         if name != "distances":
             merge_csv([shard / f"{name}.csv" for shard in shards], out / f"{name}.csv")
+            outputs.add(f"{name}.csv")
     export_distances(shards, shared, out / "distances.csv")
     export_distances(shards, shared, out / "node_distances.csv", features=True)
+    outputs.update(("distances.csv", "node_distances.csv"))
     save("consortium_sizes", [
         {"authors": n, "publications": count} for n, count in sorted(Counter(len(data.authors.get(p, ())) for p in data.by_label["Publication"]).items())
     ])
@@ -141,10 +158,11 @@ def main():
     save("repository_teams", teams)
     save("team_members", members)
     save("team_departments", departments)
-    nodes = node_features(pd.read_csv(out / "metrics.csv", dtype={"node_id": str}),
-                          pd.read_csv(out / "node_distances.csv", dtype={"node_id": str}))
+    nodes = node_features(pd.read_csv(out / "metrics.csv", dtype={"node_id": str, "entity_id": str},
+                                     float_precision="round_trip"),
+                          pd.read_csv(out / "node_distances.csv", dtype={"node_id": str},
+                                      float_precision="round_trip"))
     save("node_features", nodes)
-    save("repository_features", repository_features(data, teams, nodes))
     save("author_roles", author_roles(data))
     codevelopers = data.graph("Person", data.developers)
     common = sum(coauthors.has_edge(a, b) for a, b in codevelopers.edges())
@@ -158,7 +176,7 @@ def main():
     save("person_code_coverage", known_people)
     capture_topics(data, save)
     print("Retrospective snapshots", flush=True)
-    temporal(data, save, cache / "shared")
+    temporal(data, save, graph_cache / "retrospective-v1")
     popularity = []
     for name in ("repositories_authors", "repositories_developers"):
         df = all_metrics[name].merge(pd.DataFrame(teams), on="node_id")
@@ -172,9 +190,9 @@ def main():
     save("popularity", popularity)
     manifest = out / "manifest.tmp"
     manifest.write_text(json.dumps({
-        "snapshot": snapshot.name, "time_basis": "snapshot", "historical_features_available": False,
+        "snapshot": snapshot.name, "time_basis": "snapshot",
         "cache_key": cache.name, "distance_rounding": None, "duckdb": duckdb.__version__,
-        "outputs": sorted(p.name for p in out.iterdir() if p.suffix in {".csv", ".jsonl"}),
+        "outputs": sorted(outputs),
         "parameters": params, "networkx": nx.__version__, "pandas": pd.__version__,
         "source": str(snapshot.relative_to(ROOT)), "node_count": len(data.nodes), "relationship_count": len(data.edges),
     }, indent=2), encoding="utf-8")
@@ -238,7 +256,7 @@ def temporal(data, save, cache=None):
         people = set().union(*events.values()) if events else set()
         graph = collaboration_graph(people, events)
         rows.append({"year": year, "time_basis": "retrospective_publication_year",
-                     "eligible_for_prediction": False, "undated_publications": len(data.by_label["Publication"]) - len(years),
+                     "undated_publications": len(data.by_label["Publication"]) - len(years),
                      **structure(graph)})
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)

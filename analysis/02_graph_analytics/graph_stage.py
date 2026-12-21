@@ -26,6 +26,21 @@ GRAPH_TABLES = (
 )
 
 
+def complete_shard(shard, shared):
+    if not (shard / "complete").is_file():
+        return False
+    if not all((shard / f"{name}.csv").is_file() for name in GRAPH_TABLES if name != "distances"):
+        return False
+    references = shard / "distances.json"
+    if not references.is_file():
+        return False
+    for relative, _, _ in json.loads(references.read_text()):
+        histogram = shared / relative
+        if not histogram.is_file() or not histogram.with_name("node_features.csv").is_file():
+            return False
+    return True
+
+
 def distance_references(graph, name, scope, cache):
     return [(str(path.relative_to(cache)), name, scope) for path in distance_files(graph, cache)]
 
@@ -35,6 +50,7 @@ def append(rows, records, **fields):
 
 
 def process_graph(name, graph, data, params, shard, brandes_cache, shared):
+    (shard / "complete").unlink(missing_ok=True)
     results = {name: [] for name in GRAPH_TABLES if name not in {"edges", "distances"}}
     print(name, len(graph), graph.number_of_edges(), flush=True)
     assert nx.number_of_selfloops(graph) == 0
