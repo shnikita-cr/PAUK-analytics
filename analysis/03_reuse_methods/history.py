@@ -11,11 +11,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+import csv
 import json
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import gh  # noqa: E402
+from cache import write_json  # noqa: E402
 from config import GITHUB, TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
@@ -28,8 +30,11 @@ def load_json(name: str):
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def week_year(week: int) -> int:
-    return datetime.fromtimestamp(week, UTC).year
+def daily_counts(weeks):
+    for week in weeks:
+        start = datetime.fromtimestamp(week["week"], UTC).date()
+        for offset, count in enumerate(week["days"]):
+            yield start + timedelta(days=offset), count
 
 
 def main() -> None:
@@ -37,6 +42,7 @@ def main() -> None:
     ownership = {row["id"]: row for row in load_json("repo_ownership.json")}
     repo_ids = sorted({row["repo_id"] for row in panel if row["repo_id"] in ownership})
     rows = []
+    daily = []
 
     for index, repo_id in enumerate(repo_ids, start=1):
         meta_row = ownership[repo_id]
@@ -60,11 +66,12 @@ def main() -> None:
                 "captured_at": datetime.now(UTC).isoformat(),
                 "weeks": weeks,
             }
-            path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            write_json(path, record)
 
         by_year: dict[int, int] = defaultdict(int)
-        for week in record["weeks"]:
-            by_year[week_year(week["week"])] += sum(week["days"])
+        for day, count in daily_counts(record["weeks"]):
+            by_year[day.year] += count
+            daily.append((repo_id, day.isoformat(), count, record["captured_at"]))
         rows.append({
             "repo_id": repo_id,
             "owner": owner,
@@ -82,10 +89,18 @@ def main() -> None:
             flush=True,
         )
 
-    (DATA / "star_history.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    OUT.mkdir(parents=True, exist_ok=True)
+    daily_path = OUT / "star_history_daily.csv"
+    temporary = daily_path.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("repo_id", "date_utc", "stars", "captured_at"))
+        writer.writerows(daily)
+    temporary.replace(daily_path)
+    write_json(OUT / "star_history.json", rows)
     matched = sum(row["history_sum"] == row["current_stars"] for row in rows)
     print(f"repositories: {len(rows)}, history matches current stars: {matched}")
-    print(f"{DATA / 'star_history.json'}")
+    print(f"{OUT / 'star_history.json'}")
 
 
 if __name__ == "__main__":
