@@ -256,7 +256,7 @@ CELLS = [
         show_table(title, extended, enriched)
 
 
-    selection = jload((stage_data("01_descriptive_analytics") / "selection.json"))
+    selection = jload((stage_data("03_reuse_methods") / "selection.json"))
     sel_ids = set(selection["repo_ids"])
     owner_basis = selection.get("owner_basis", {})
 
@@ -691,7 +691,7 @@ CELLS = [
     for (left, right), weight in repo_edges.items():
         x_pair = [repo_pos[left][0], repo_pos[right][0]]
         y_pair = [repo_pos[left][1], repo_pos[right][1]]
-        ax.plot(x_pair, y_pair, color="steelblue", alpha=min(0.7, 0.12 + weight * 0.12), linewidth=0.6 + weight * 0.4)
+        ax.plot(x_pair, y_pair, color="steelblue", alpha=1, linewidth=0.65 + weight * 0.4)
     sizes = [45 + 16 * len(authors_by_repo[rid]) for rid in repo_scope]
     colors = [len(depts_by_repo.get(rid, set())) for rid in repo_scope]
     scatter = ax.scatter(
@@ -734,7 +734,7 @@ CELLS = [
             continue
         x_pair = [author_pos[left][0], author_pos[right][0]]
         y_pair = [author_pos[left][1], author_pos[right][1]]
-        ax.plot(x_pair, y_pair, color="seagreen", alpha=min(0.7, 0.1 + weight * 0.12), linewidth=0.6 + weight * 0.4)
+        ax.plot(x_pair, y_pair, color="seagreen", alpha=1, linewidth=0.65 + weight * 0.4)
     sizes = [40 + 4 * coauthor_degree[person] for person in top_authors]
     colors = [len(author_repo_local.get(person, set())) for person in top_authors]
     scatter = ax.scatter(
@@ -1507,7 +1507,7 @@ CELLS = [
         if left not in positions or right not in positions:
             continue
         ax.plot([positions[left][0], positions[right][0]], [positions[left][1], positions[right][1]],
-                color="0.55", alpha=min(0.75, 0.15 + weight * 0.15), linewidth=0.5 + weight * 0.45, zorder=1)
+                color="0.55", alpha=1, linewidth=0.65 + weight * 0.45, zorder=1)
     scatter = ax.scatter(
         [positions[node][0] for node in connected],
         [positions[node][1] for node in connected],
@@ -1758,7 +1758,7 @@ CELLS = [
     for (first, second), weight in cross_dept.items():
         ax.plot([dept_positions[first][0], dept_positions[second][0]],
                 [dept_positions[first][1], dept_positions[second][1]],
-                color="steelblue", alpha=min(0.85, 0.2 + weight * 0.12), linewidth=0.8 + weight * 0.7)
+                color="steelblue", alpha=1, linewidth=0.8 + weight * 0.7)
     scatter = ax.scatter([dept_positions[dept][0] for dept in dept_nodes],
                          [dept_positions[dept][1] for dept in dept_nodes],
                          s=[48 + 8 * dept_authors[dept] for dept in dept_nodes],

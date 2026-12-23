@@ -3,6 +3,7 @@
 import pandas as pd
 from visuals import load
 
+from config import NEO4J, stage_data
 from neo4j_client import snapshot_directory  # noqa: E402
 
 REPOSITORY_RULE = (
@@ -31,7 +32,7 @@ def attach_counts(frame, key, links, field, suffix):
     frame[suffix] = frame[key].map(counts).fillna(0).astype(int)
 
 
-def scientific_tables():
+def compute_scientific_tables():
     repo = load("RepositoryMatrix")
     person = load("Person")
     publication = load("Publication")
@@ -121,7 +122,7 @@ REPO_METRICS = {
 }
 
 
-def endpoint_coverage():
+def compute_endpoint_coverage():
     """Count distinct endpoints only when the stored identifiers cover those edges."""
     edges = load("Endpoints")
     counts = load("Nodes").set_index("label")["count"]
@@ -168,3 +169,30 @@ def endpoint_coverage():
             }
         )
     return pd.DataFrame(rows)
+
+
+TABLE_NAMES = ("repositories", "persons", "publications", "implements", "mentions", "authors", "developers")
+
+
+def results_directory():
+    return stage_data("01_descriptive_analytics") / SNAPSHOT.relative_to(NEO4J) / "scientific"
+
+
+def save_scientific_tables():
+    out = results_directory()
+    out.mkdir(parents=True, exist_ok=True)
+    tables = dict(zip(TABLE_NAMES, compute_scientific_tables(), strict=True))
+    tables["endpoint_coverage"] = compute_endpoint_coverage()
+    for name, frame in tables.items():
+        destination = out / f"{name}.parquet"
+        temporary = destination.with_suffix(".tmp")
+        frame.to_parquet(temporary, index=False)
+        temporary.replace(destination)
+
+
+def scientific_tables():
+    return tuple(pd.read_parquet(results_directory() / f"{name}.parquet") for name in TABLE_NAMES)
+
+
+def endpoint_coverage():
+    return pd.read_parquet(results_directory() / "endpoint_coverage.parquet")

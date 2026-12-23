@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+import csv
 import json
 
 from config import TABLES, stage_data  # noqa: E402
@@ -26,12 +27,12 @@ def jlines(path: Path):
     return rows
 
 
-def pct(num: int, den: int) -> str:
-    return "0.0%" if den == 0 else f"{100 * num / den:.1f}%"
+def pct(num: int, den: int) -> float | None:
+    return 100 * num / den if den else None
 
 
 def main() -> None:
-    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))
     basis = sel.get("owner_basis", {})
     broad = set(sel["repo_ids"])
     strict = {rid for rid in broad if basis.get(rid) != "login_or_profile"}
@@ -59,9 +60,9 @@ def main() -> None:
 
     rows = []
     for name, s in [
-        ("вся выборка (broad)", broad),
-        ("strict (org_catalog/paper_author)", strict),
-        ("только login_or_profile", weak),
+        ("broad", broad),
+        ("strict", strict),
+        ("login_or_profile", weak),
     ]:
         n = len(s)
         rows.append([name, n, len(s & changed), pct(len(s & changed), n),
@@ -69,21 +70,30 @@ def main() -> None:
                      len(s & cited_repos), pct(len(s & cited_repos), n),
                      len(s & hit), pct(len(s & hit), n)])
 
-    headers = ["Выборка", "Репозиториев", "Форки с правками (шт.)", "Форки с правками (%)",
-               "URL в тексте (шт.)", "URL в тексте (%)",
-               "Цитирования (шт.)", "Цитирования (%)",
-               "Code search сырой хит (шт.)", "Code search сырой хит (%)"]
-    lines = ["# Чувствительность к правилу отбора (strict vs broad)", "",
-             "Broad: итоговая выборка (`selection.json`, 126 репозиториев).",
-             "Strict: broad без репозиториев с `owner_basis=login_or_profile` (13 репозиториев).",
-             "Сырые хиты code search не доказывают заимствование.", "",
+    OUT.mkdir(parents=True, exist_ok=True)
+    headers = ["selection", "repositories", "changed_forks", "changed_forks_pct",
+               "mentions", "mentions_pct", "citations", "citations_pct",
+               "code_search_hits", "code_search_hits_pct"]
+    with (OUT / "sensitivity.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(headers)
+        writer.writerows(rows)
+    with (OUT / "repository_signals.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["repo_id", "owner_basis", "strict", "changed_fork", "mention",
+                         "citation", "code_search_hit"])
+        writer.writerows((rid, basis.get(rid), rid in strict, rid in changed, rid in ment,
+                          rid in cited_repos, rid in hit) for rid in sorted(broad))
+    lines = ["# Selection sensitivity", "",
+             "Strict excludes login_or_profile. Code search hits do not establish reuse.", "",
              "| " + " | ".join(headers) + " |",
              "| " + " | ".join(["---"] * len(headers)) + " |"]
-    for r in rows:
-        lines.append("| " + " | ".join(str(x) for x in r) + " |")
-    lines += ["", "Вывод: исключение 13 репозиториев `login_or_profile` почти не меняет доли по сигналам; различия укладываются в 1-2 репозитория, кроме code search (доля чуть выше в малой группе). Основные выводы отчёта от этого правила не зависят.", ""]
-    out = (stage_data("06_statistical_validation") / "sensitivity.md")
-    out.write_text("\n".join(lines), encoding="utf-8")
+    for row in rows:
+        values = ["" if value is None else f"{value:.1f}%" if i > 1 and i % 2 == 1 else str(value)
+                  for i, value in enumerate(row)]
+        lines.append("| " + " | ".join(values) + " |")
+    out = OUT / "sensitivity.md"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("written:", out)
     for r in rows:
         print(r)

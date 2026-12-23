@@ -36,7 +36,7 @@ FORK_COMPARE_PATH = DATA / "fork_compare.json"
 FORKS_BY_REPO_PATH = DATA / "forks_by_repo.json"
 GRAPH_PROFILES_PATH = DATA / "graph_profiles.jsonl"
 GITHUB_PROFILES_PATH = DATA / "github_profiles.jsonl"
-STAR_HISTORY_PATH = DATA / "star_history.json"
+STAR_HISTORY_PATH = stage_data("03_reuse_methods") / "star_history.json"
 CSV_PATH = (stage_data("07_prediction") / "analytics_dataset.csv")
 PREDICTIVE_PATH = (stage_data("07_prediction") / "analytics_dataset_predictive.csv")
 README_PATH = (stage_data("07_prediction") / "analytics_dataset.md")
@@ -741,7 +741,7 @@ def write_readme(rows: list[dict]) -> None:
         "- `data/fork_compare.json`: сравнение форков с исходной веткой, коммиты и авторы коммитов.",
         "- `data/forks_by_repo.json`: метаданные исходных репозиториев, размер, звёзды, язык, даты создания и последнего push форков.",
         "- `data/graph_profiles.jsonl`, `data/github_profiles.jsonl`: факты заполнения профиля владельца репозитория.",
-        "- `data/star_history.json`: недельная история звёзд GitHub API; годы определены по началу недели, границы недели могут не совпадать с UTC.",
+        "- `data/03_reuse_methods/star_history.json`: недельная история звёзд GitHub API; суточные значения относятся к календарным датам UTC.",
         "",
         "## Идентификаторы",
         "",

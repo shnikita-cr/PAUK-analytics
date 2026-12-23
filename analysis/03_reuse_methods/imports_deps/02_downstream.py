@@ -70,7 +70,7 @@ def search(q: str) -> tuple[int, list[dict]]:
 
 
 def main() -> None:
-    sel = json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))
+    sel = json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))
     packages = {r["repo_id"]: r.get("package")
                 for r in json.loads(((stage_data("03_reuse_methods") / "pypi_names.json")).read_text(encoding="utf-8"))}
     graph = {}

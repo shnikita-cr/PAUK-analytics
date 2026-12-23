@@ -1,12 +1,4 @@
-"""Contacts vs output: does a person's number of co-authors track their
-publication count or career length?
-
-Reads the person-publication bipartite graph from Neo4j, projects it onto
-Person-Person co-authorship, and writes scatter/percentile charts to
-data/cache/charts/.
-
-Read-only against the database; writes only the CSV and PNGs below OUT_DIR.
-"""
+"""Coauthorship counts and correlations with publication count and year span."""
 
 from __future__ import annotations
 
@@ -15,18 +7,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import csv
+import math
 from collections import defaultdict
 
 import matplotlib
 
-from config import GITHUB  # noqa: E402
+from config import NEO4J, stage_data  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from neo4j_client import query  # noqa: E402
-
-OUT_DIR = GITHUB / "cache" / "charts"
+from neo4j_client import query, snapshot_directory  # noqa: E402
 
 QUERY = "05_social_analytics/contacts"
 
@@ -54,11 +45,12 @@ def q(values: list[float], pct: float) -> float:
 
 
 def main() -> None:
+    OUT_DIR = stage_data("05_social_analytics") / snapshot_directory().relative_to(NEO4J)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     result = query(QUERY)
 
     rows = [
-        (r["pid"], r["itmo"], int(r["pubs"]), int(r["span"]), int(r["contacts"]))
+        (r["pid"], r["itmo"], int(r["pubs"]), int(r["span"]) if r["span"] is not None else None, int(r["contacts"]))
         for r in result["rows"]
     ]
 
@@ -69,9 +61,13 @@ def main() -> None:
 
     all_pubs = [float(r[2]) for r in rows]
     all_contacts = [float(r[4]) for r in rows]
-    all_span = [float(r[3]) for r in rows]
+    span_rows = [r for r in rows if r[3] is not None]
+    all_span = [float(r[3]) for r in span_rows]
+    span_contacts = [float(r[4]) for r in span_rows]
     itmo = [r for r in rows if r[1]]
     ext = [r for r in rows if not r[1]]
+    itmo_span = [r for r in span_rows if r[1]]
+    ext_span = [r for r in span_rows if not r[1]]
 
     print(f"людей всего: {len(rows)}, ИТМО: {len(itmo)}, внешних: {len(ext)}")
     print("корреляция контакты ~ число работ: "
@@ -79,9 +75,9 @@ def main() -> None:
           f"ИТМО r={pearson([float(r[2]) for r in itmo], [float(r[4]) for r in itmo]):.4f}, "
           f"внешние r={pearson([float(r[2]) for r in ext], [float(r[4]) for r in ext]):.4f}")
     print("корреляция контакты ~ разброс лет: "
-          f"все r={pearson(all_span, all_contacts):.4f}, "
-          f"ИТМО r={pearson([float(r[3]) for r in itmo], [float(r[4]) for r in itmo]):.4f}, "
-          f"внешние r={pearson([float(r[3]) for r in ext], [float(r[4]) for r in ext]):.4f}")
+          f"все r={pearson(all_span, span_contacts):.4f}, "
+          f"ИТМО r={pearson([float(r[3]) for r in itmo_span], [float(r[4]) for r in itmo_span]):.4f}, "
+          f"внешние r={pearson([float(r[3]) for r in ext_span], [float(r[4]) for r in ext_span]):.4f}")
 
     by_pubs: dict[int, list[float]] = defaultdict(list)
     by_pubs_itmo: dict[int, list[float]] = defaultdict(list)
@@ -94,7 +90,7 @@ def main() -> None:
     by_span: dict[int, list[float]] = defaultdict(list)
     by_span_itmo: dict[int, list[float]] = defaultdict(list)
     by_span_ext: dict[int, list[float]] = defaultdict(list)
-    for r in rows:
+    for r in span_rows:
         by_span[r[3]].append(float(r[4]))
         (by_span_itmo if r[1] else by_span_ext)[r[3]].append(float(r[4]))
 
@@ -117,8 +113,6 @@ def main() -> None:
         hi.append(q(contacts, 0.75))
     ax.plot(xs, med, color="#c53929", lw=2, label="медиана")
     ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25-75%")
-    ax.set_xscale("log")
-    ax.set_yscale("log")
     ax.set_xlabel("Число публикаций (на человека)")
     ax.set_ylabel("Число уникальных соавторов")
     ax.set_title("Зависимость числа соавторов от числа публикаций")
@@ -130,14 +124,13 @@ def main() -> None:
 
     # 2. Контакты против разброса лет выхода работ.
     fig, ax = plt.subplots(figsize=(10, 6))
-    ax.scatter(all_span, all_contacts, s=4, alpha=0.25, c="#8ab4f8", linewidths=0)
+    ax.scatter(all_span, span_contacts, s=4, alpha=0.25, c="#8ab4f8", linewidths=0)
     xs = sorted(by_span)
     med = [q(by_span[x], 0.5) for x in xs]
     lo = [q(by_span[x], 0.25) for x in xs]
     hi = [q(by_span[x], 0.75) for x in xs]
     ax.plot(xs, med, color="#c53929", lw=2, label="медиана")
     ax.fill_between(xs, lo, hi, color="#c53929", alpha=0.18, label="квартили 25-75%")
-    ax.set_yscale("log")
     ax.set_xlabel("Период публикаций, лет (макс. год − мин. год)")
     ax.set_ylabel("Число уникальных соавторов")
     ax.set_title("Зависимость числа соавторов от периода публикаций")
@@ -161,7 +154,6 @@ def main() -> None:
             if pts:
                 ax.plot([p[0] for p in pts], [p[1] for p in pts],
                         color=color, lw=2, label=label)
-        ax.set_yscale("log")
         ax.set_title(title)
         ax.set_xlabel(xlabel)
         ax.set_ylabel("Медиана числа уникальных соавторов")
@@ -179,10 +171,18 @@ def main() -> None:
         "внешние": pearson([float(r[2]) for r in ext], [float(r[4]) for r in ext]),
     }
     r_span = {
-        "все": pearson(all_span, all_contacts),
-        "ИТМО": pearson([float(r[3]) for r in itmo], [float(r[4]) for r in itmo]),
-        "внешние": pearson([float(r[3]) for r in ext], [float(r[4]) for r in ext]),
+        "все": pearson(all_span, span_contacts),
+        "ИТМО": pearson([float(r[3]) for r in itmo_span], [float(r[4]) for r in itmo_span]),
+        "внешние": pearson([float(r[3]) for r in ext_span], [float(r[4]) for r in ext_span]),
     }
+    with (OUT_DIR / "correlations.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("group", "metric", "pearson_r", "n"))
+        for label, group, count_r, span_r in zip(
+            ("all", "ITMO", "not_ITMO_flag"), (rows, itmo, ext), r_pubs.values(), r_span.values(), strict=True
+        ):
+            writer.writerow((label, "publications", count_r, len(group)))
+            writer.writerow((label, "year_span", span_r, sum(r[3] is not None for r in group)))
     labels = list(r_pubs)
     x = range(len(labels))
     width = 0.38
@@ -194,13 +194,14 @@ def main() -> None:
     ax.axhline(0, color="black", lw=0.8)
     for i in x:
         for vals, off in ((r_pubs, -width / 2), (r_span, width / 2)):
-            ax.text(i + off, vals[k := labels[i]], f"{vals[k]:.2f}",
-                    ha="center", va="bottom", fontsize=9)
+            value = vals[labels[i]]
+            if math.isfinite(value):
+                ax.text(i + off, value, f"{value:.2f}", ha="center", va="bottom", fontsize=9)
     ax.set_xticks(list(x))
     ax.set_xticklabels(labels)
     ax.set_xlabel("Группа людей")
     ax.set_ylabel("Коэффициент корреляции Пирсона")
-    ax.set_ylim(-0.1, 0.65)
+    ax.set_ylim(-1.08, 1.08)
     ax.set_title("Корреляция числа соавторов с продуктивностью по группам")
     ax.legend()
     ax.grid(True, axis="y", alpha=0.25)

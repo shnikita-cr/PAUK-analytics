@@ -33,7 +33,7 @@ def cell(value) -> str:
 def main() -> None:
     mentions = load("mentions")
     publications = {row["id"]: row for row in load("publications")}
-    selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+    selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 
     def pub(publication_id: str) -> str:
         row = publications.get(publication_id) or {}

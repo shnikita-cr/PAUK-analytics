@@ -1,0 +1,28 @@
+{
+  "consortium_author_limit": 50,
+  "consortium_alternative_limits": [
+    25,
+    100
+  ],
+  "seed": 42,
+  "community_resolutions": [
+    0.5,
+    1.0,
+    2.0
+  ],
+  "community_seeds": [
+    42,
+    43,
+    44
+  ],
+  "removal_fraction": 0.01,
+  "removal_repeats": 20,
+  "stable_pair_thresholds": [
+    2,
+    3,
+    5
+  ],
+  "local_graph_limit": 40,
+  "baseline_resolution": 1.0,
+  "betweenness_workers": 4
+}

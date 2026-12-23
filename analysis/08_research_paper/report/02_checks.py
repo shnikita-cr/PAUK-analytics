@@ -21,7 +21,7 @@ OUT = stage_data("08_research_paper")
 
 forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
 panel = json.loads(((stage_data("03_reuse_methods") / "panel.json")).read_text(encoding="utf-8"))
-selection = set(json.loads(((stage_data("01_descriptive_analytics") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
+selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 forks = [row for row in forks if row["repo_id"] in selection]
 repos = {
     row["repo_id"]: row

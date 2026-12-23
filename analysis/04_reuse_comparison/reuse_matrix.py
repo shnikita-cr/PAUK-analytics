@@ -33,7 +33,7 @@ def load_lines(name: str) -> list[dict]:
 
 def compute() -> dict:
     """Build the (repository, reusing publication) table and its overlaps."""
-    selection = set(load_json(stage_data("01_descriptive_analytics") / "selection.json")["repo_ids"])
+    selection = set(load_json(stage_data("03_reuse_methods") / "selection.json")["repo_ids"])
     forks = load_json(stage_data("03_reuse_methods") / "forks_classified.json")
     implements = load_lines("implements.jsonl")
     mentions = load_lines("mentions.jsonl")
@@ -68,7 +68,8 @@ def compute() -> dict:
             repos[row["repo_id"]]["changed_forks"].add(row["fork_owner"])
 
     WAYS = ["changed_forks", "implements", "mentions", "cites", "cites_in_graph"]
-    with (stage_data("04_reuse_comparison") / "reuse_matrix.csv").open("w", encoding="utf-8", newline="") as handle:
+    OUT.mkdir(parents=True, exist_ok=True)
+    with (OUT / "reuse_matrix.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["repo_id", "publication_id", *WAYS])
         for (repo_id, pub_id), flags in sorted(reuse_pairs.items()):
@@ -80,6 +81,17 @@ def compute() -> dict:
         for a in present:
             for b in present:
                 overlap[a][b] += 1
+
+    with (OUT / "repository_reuse_counts.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["repo_id", "changed_fork_owners", *WAYS[1:]])
+        for repo_id in sorted(selection):
+            writer.writerow([repo_id, *(len(repos.get(repo_id, {}).get(way, ())) for way in WAYS)])
+
+    with (OUT / "reuse_overlap.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["way_a", "way_b", "repositories"])
+        writer.writerows((a, b, overlap[a][b]) for a in WAYS for b in WAYS)
 
     github_only = sum(
         1 for r in repos.values() if r.get("changed_forks") and not (r.get("implements") or r.get("mentions") or r.get("cites"))
