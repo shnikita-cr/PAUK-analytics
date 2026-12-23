@@ -80,7 +80,7 @@ def edge_image(directory: Path, name: str, node_index: pd.Index, positions: np.n
             raise ValueError(f"{name}: edge endpoint missing from metrics")
         segments = positions[np.column_stack((source, target))]
         lines = LineCollection(segments, colors="#77828e", alpha=1,
-                               linewidths=.2 if dense else .5)
+                               linewidths=.55 if dense else .75)
         ax.add_collection(lines, autolim=False)
         ax.draw_artist(lines)
         lines.remove()
