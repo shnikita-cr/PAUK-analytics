@@ -200,7 +200,7 @@ def local_graph(nodes, edges, name, seed, *, full_groups=None, full_edge_count=N
     ])
     slots[:, 1] += .07 * np.sin(1.7 * slots[:, 0] + 2.1 * slots[:, 1])
     points = np.array([spring[node] for node in rows.index])
-    ranked = pd.DataFrame(points).rank(pct=True).to_numpy()
+    ranked = pd.DataFrame(points).rank(pct=True).to_numpy(copy=True)
     ranked *= [max(1, columns - 1), max(1, levels - 1)]
     cost = ((ranked[:, None, :] - slots[None, :, :]) ** 2).sum(axis=2)
     root_index = rows.index.get_loc(root)
