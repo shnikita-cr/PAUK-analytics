@@ -11,6 +11,8 @@ import math
 from collections import defaultdict
 
 import matplotlib
+import pandas as pd
+from scipy.stats import spearmanr
 
 from config import NEO4J, stage_data  # noqa: E402
 
@@ -59,15 +61,28 @@ def main() -> None:
         writer.writerow(["person_id", "itmo", "publications", "year_span", "contacts"])
         writer.writerows(rows)
 
+    frame = pd.DataFrame(rows, columns=["person_id", "itmo", "publications", "year_span", "contacts"])
+    ranked = []
+    groups = [("all", frame), ("ITMO", frame[frame.itmo.eq(True)]),
+              ("not_ITMO_flag", frame[frame.itmo.eq(False)]), ("unknown", frame[frame.itmo.isna()])]
+    for label, group in groups:
+        for field in ("publications", "year_span"):
+            pairs = group[[field, "contacts"]].dropna()
+            rho = spearmanr(pairs[field], pairs.contacts).statistic if (
+                len(pairs) > 2 and pairs[field].nunique() > 1 and pairs.contacts.nunique() > 1
+            ) else None
+            ranked.append({"group": label, "metric": field, "spearman_r": rho, "n": len(pairs)})
+    pd.DataFrame(ranked).to_csv(OUT_DIR / "rank_correlations.csv", index=False)
+
     all_pubs = [float(r[2]) for r in rows]
     all_contacts = [float(r[4]) for r in rows]
     span_rows = [r for r in rows if r[3] is not None]
     all_span = [float(r[3]) for r in span_rows]
     span_contacts = [float(r[4]) for r in span_rows]
-    itmo = [r for r in rows if r[1]]
-    ext = [r for r in rows if not r[1]]
-    itmo_span = [r for r in span_rows if r[1]]
-    ext_span = [r for r in span_rows if not r[1]]
+    itmo = [r for r in rows if r[1] is True]
+    ext = [r for r in rows if r[1] is False]
+    itmo_span = [r for r in span_rows if r[1] is True]
+    ext_span = [r for r in span_rows if r[1] is False]
 
     print(f"людей всего: {len(rows)}, ИТМО: {len(itmo)}, внешних: {len(ext)}")
     print("корреляция контакты ~ число работ: "
@@ -85,14 +100,16 @@ def main() -> None:
     for r in rows:
         key = r[2] if r[2] <= 30 else 35
         by_pubs[key].append(float(r[4]))
-        (by_pubs_itmo if r[1] else by_pubs_ext)[key].append(float(r[4]))
+        if r[1] is not None:
+            (by_pubs_itmo if r[1] else by_pubs_ext)[key].append(float(r[4]))
 
     by_span: dict[int, list[float]] = defaultdict(list)
     by_span_itmo: dict[int, list[float]] = defaultdict(list)
     by_span_ext: dict[int, list[float]] = defaultdict(list)
     for r in span_rows:
         by_span[r[3]].append(float(r[4]))
-        (by_span_itmo if r[1] else by_span_ext)[r[3]].append(float(r[4]))
+        if r[1] is not None:
+            (by_span_itmo if r[1] else by_span_ext)[r[3]].append(float(r[4]))
 
     plt.rcParams["font.family"] = "DejaVu Sans"
 
