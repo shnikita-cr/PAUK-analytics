@@ -1,0 +1,28 @@
+# Related work and comparable experiments
+
+| Work | Research question and method | PAUK comparison |
+|---|---|---|
+| Guandalino et al. (2026), [GitScholar](https://arxiv.org/abs/2609.26361), [dataset](https://huggingface.co/datasets/huawei-csl/GitScholar) | Link AI preprints to GitHub activity and predict later research impact. Combine academic history with repository engagement; report up to 12% improvement in early prediction precision. | Evaluate dated popularity features, then add observed fork activity and retrospective scientific graph features on identical PAUK years. Citation prediction and observed fork commits have distinct targets. |
+| Bhattarai et al. (2022), [Open-source Code Repository Attributes Predict Impact of Computer Science Research](https://doi.org/10.1145/3529372.3530927), [code](https://github.com/x-labs-xyz/jcdl-open-source-science) | Associate citations with repository attributes; classify highly cited papers using star histories. | Compare star/fork engagement against observed citations using Spearman correlation; adapt dated popularity models to the PAUK outcome. |
+| Färber (2020), [Analyzing the GitHub Repositories of Research Papers](https://doi.org/10.1145/3383583.3398578), [paper](https://faerber-lab.github.io/assets/pdf/publications/GitHub_JCDL2020.pdf) | Use Microsoft Academic Graph links and characterize GitHub activity, code languages and paper-author/developer overlap. | Replicate author/developer overlap and popularity distributions on the PAUK selection; study collaboration structure. |
+| Dozmorov (2018), [GitHub Statistics as a Measure of the Impact of Open-Source Bioinformatics Software](https://doi.org/10.3389/fbioe.2018.00198), [code](https://github.com/mdozmorov/bioinformatics-impact) | Study GitHub metrics as indicators of bioinformatics software impact. | Compare observed citation counts with stars and forks. Separate popularity from actual software reuse. |
+| Hu et al. (2016), [Influence analysis of Github repositories](https://doi.org/10.1186/s40064-016-2897-7) | Rank repositories with weighted HITS over user-repository star graphs, including monthly rankings. | Contrast graph structure with popularity; PAUK does not retain stargazer identities in the weekly star counts, so it cannot reproduce the star-graph HITS method from those counts. |
+| Munaiah et al. (2017), [Curating GitHub for engineered software projects](https://doi.org/10.1007/s10664-017-9512-6) | Separate engineered projects from unrelated or low-information repositories. | Analyze sensitivity to repository selection and fork activity rules; treat ambiguous ownership separately. |
+| What makes a popular academic AI repository? (2021), [paper](https://doi.org/10.1007/s10664-020-09916-6) | Contrast popular and unpopular academic AI repositories using engineering-practice features. | Compare candidate reuse groups and examine popularity as a separate outcome. Snapshot engineering attributes cannot enter retrospective forecasting without dated versions. |
+| Thakur et al. (2025), [Scientific Open-Source Software Is Less Likely to Become Abandoned Than One Might Think!](https://doi.org/10.1145/3729369), [data and code](https://doi.org/10.5281/zenodo.15278783) | Curate scientific software and study maintenance and longevity. | Distinguish repository maintenance, popularity and downstream reuse. Compare scope and selection rules rather than equating abandonment with reuse. |
+| Schindler et al. (2021), [SoMeSci](https://arxiv.org/abs/2108.09070), [dataset](https://zenodo.org/records/8100213) | Manually annotate software mentions, including actual use versus software creation. | Annotate PAUK publication candidates as actual use, no use or uncertain; exclude original implementation links from reuse candidates. |
+| Garijo et al. (2024), [Bidirectional Paper-Repository Tracing in Software Engineering](https://2024.msrconf.org/details/msr-2024-data-and-tool-showcase-track/14/Bidirectional-Paper-Repository-Tracing-in-Software-Engineering) | Identify links between papers and their implementations from LaTeX and PDF sources. | Separate implementation links, citation links and reuse links; compare the last two against independent labels. |
+
+## Research contribution to test
+
+The study links repository activity, publication records, coauthorship and developer
+relations in an institutional graph. It tests whether multiple observed reuse signals
+improve identification over fork-only or citation-only rules, and whether historical
+scientific collaboration improves prediction of subsequently observed fork activity
+beyond dated GitHub popularity. These are hypotheses, not established results.
+
+Other studies report metrics for different tasks and datasets. Do not compare those
+published scores directly against PAUK's average precision. A quantitative comparison
+uses common pairs, labels, target definitions and time windows. The PAUK models adopt
+feature families from prior work; they do not claim to reproduce GitScholar's model
+or predict its citation target.
