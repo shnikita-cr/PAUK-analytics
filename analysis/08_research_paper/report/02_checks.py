@@ -28,7 +28,7 @@ repos = {
     for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8"))
     if row["repo_id"] in selection
 }
-INDEPENDENT = {"external", "itmo_other_team", "unknown"}
+INDEPENDENT = {"external", "itmo_other_team"}
 
 
 def parse(value):

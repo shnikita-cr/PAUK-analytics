@@ -1,8 +1,7 @@
-"""Build the predictive analytics dataset from the fork analysis outputs.
+"""Build the retrospective repository-year descriptive table.
 
-One row per repository and year, with features fixed at the end of the year
-and binary targets for the next one. This table is the input to the modelling
-study.
+Current snapshot attributes and final fork differences do not qualify as
+historical predictors. Use temporal.py for the dated-event experiment.
 """
 
 from __future__ import annotations
@@ -42,9 +41,9 @@ PREDICTIVE_PATH = (stage_data("07_prediction") / "analytics_dataset_predictive.c
 README_PATH = (stage_data("07_prediction") / "analytics_dataset.md")
 
 CHANGED = frozenset({"derivative", "modified", "contribution"})
-INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})
+INDEPENDENT = frozenset({"external", "itmo_other_team"})
 AMBIGUOUS_REASON = "ambiguous_url_extraction"
-SNAPSHOT_DATE = date(2026, 12, 12)
+SNAPSHOT_DATE = date.fromisoformat("2026-12-12")
 
 STAR_FEATURES = (
     "stars_to_year",
@@ -196,7 +195,8 @@ FIELDNAMES = (
     *FORK_CUMULATIVE_FEATURES,
     *TARGETS,
 )
-PREDICTIVE_FIELDS = tuple(name for name in FIELDNAMES if name not in LEAKY_FEATURES)
+PREDICTIVE_FIELDS = ("repo_id", "repo", "year", "created_year_status", "is_censored_year",
+                     "created", "forks", "forks_to_year", *STAR_FEATURES)
 MEAN_FORK_FEATURES = frozenset({
     "fork_pr_days_to_merge_mean",
     "fork_owner_followers_mean",
@@ -266,7 +266,7 @@ def year_end(year: int) -> date:
 
 
 def is_censored(year: int) -> bool:
-    return year_end(year) < date(year, 12, 31)
+    return date(year + 1, 12, 31) > SNAPSHOT_DATE
 
 
 def star_features(history: dict | None, year: int, censored: bool) -> dict:
@@ -671,7 +671,7 @@ def build_rows(
             "is_censored_year": int(censored),
         }
         row.update({name: as_int(item.get(name)) for name in PANEL_FEATURES})
-        row.update(star_features(stars.get(repo_id), year, censored))
+        row.update(star_features(stars.get(repo_id), year, year_end(year) < date(year, 12, 31)))
         row.update(repo_features(meta.get(repo_id, {}), profiles, gh_profiles, upstreams))
         row.update(
             graph_features(
@@ -725,7 +725,7 @@ def write_readme(rows: list[dict]) -> None:
         "# Набор данных для предиктивной аналитики",
         "",
         f"Файл: `analytics_dataset.csv`, строк: {len(rows)}, столбцов: {len(FIELDNAMES)}.",
-        f"Витрина для прогноза: `analytics_dataset_predictive.csv`, столбцов: {len(PREDICTIVE_FIELDS)}. Из неё исключены признаки текущего снимка без исторической даты.",
+        f"Исторические счётчики (без целевых меток): `analytics_dataset_predictive.csv`, столбцов: {len(PREDICTIVE_FIELDS)}. Для эксперимента используйте temporal.py.",
         "Сборка: `analysis/07_prediction/dataset.py`.",
         "",
         "## Источники",
@@ -766,9 +766,9 @@ def write_readme(rows: list[dict]) -> None:
         "- `owner_profile_company_present`, `owner_profile_location_present`, `owner_profile_name_present`: факты заполнения полей профиля из `graph_profiles.jsonl`, без самих значений.",
         "- `owner_github_profile_fetched`, `owner_github_repo_count`, `owner_github_email_count`, `owner_github_commit_name_count`, `owner_github_group_count`: факт загрузки профиля и длины его списков из `github_profiles.jsonl`.",
         "- `upstream_github_forks_count`, `upstream_github_pages`, `upstream_github_api_ok`, `upstream_pushed_lag_days`: число форков, число страниц API, успешность запроса и давность последнего push из `forks_by_repo.json`.",
-        "- `repo_is_itmo`, `repo_access_lag_days`, `repo_last_update_lag_days`: признак отбора в граф, давность даты доступа из `created_at` и давность последнего обновления по дате снимка 2026-12-12.",
+        f"- `repo_is_itmo`, `repo_access_lag_days`, `repo_last_update_lag_days`: признак отбора в граф, давность даты доступа из `created_at` и давность последнего обновления по дате снимка {SNAPSHOT_DATE.isoformat()}.",
         "",
-        "Эти поля повторяются во всех годах репозитория и взяты из локального снимка 2026-12-12.",
+        f"Эти поля повторяются во всех годах репозитория и взяты из локального снимка {SNAPSHOT_DATE.isoformat()}.",
         "",
         "## Признаки графа до года `year`",
         "",
@@ -797,7 +797,7 @@ def write_readme(rows: list[dict]) -> None:
         "- `fork_owner_bio_present_mean`, `fork_owner_blog_present_mean`, `fork_owner_email_present_mean`, `fork_owner_api_ok_count`: заполненность полей профиля и успешность запроса аккаунта владельца из `fork_owners.json`.",
         "- `fork_first_own_commit_lag_days_mean`, `fork_commit_recency_days_mean`: число дней от создания форка до первого собственного коммита и давность коммитов из `fork_compare.json`.",
         "",
-        "Даты возраста и давности push ограничены датой локального снимка 2026-12-12.",
+        f"Даты возраста и давности push ограничены датой локального снимка {SNAPSHOT_DATE.isoformat()}.",
         "",
         "## Цели",
         "",
@@ -821,6 +821,10 @@ def write_readme(rows: list[dict]) -> None:
 
 
 def main() -> None:
+    global SNAPSHOT_DATE
+    manifest = load_json(PANEL_PATH.with_name("classification_manifest.json"))
+    SNAPSHOT_DATE = date.fromisoformat(manifest["observed_through"])
+    OUT.mkdir(parents=True, exist_ok=True)
     panel = load_json(PANEL_PATH)
     forks = load_json(FORKS_PATH)
     ownership = load_json(OWNERSHIP_PATH)

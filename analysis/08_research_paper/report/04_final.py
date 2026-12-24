@@ -23,7 +23,7 @@ selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json"))
 forks = [f for f in json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
 panel = json.loads(((stage_data("03_reuse_methods") / "panel.json")).read_text(encoding="utf-8"))
 repos = {row["repo_id"]: row for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8")) if row["repo_id"] in selection}
-INDEPENDENT = {"external", "itmo_other_team", "unknown"}
+INDEPENDENT = {"external", "itmo_other_team"}
 
 
 def parse(value):
@@ -72,5 +72,5 @@ print("  API errors at repository level:", [(r["owner"], r["name"], r["api_statu
 print("  forks_count != collected:", [(r["owner"], r["name"], r["api_forks"], len(r["forks"])) for r in repos.values() if (r["api_forks"] or 0) != len(r["forks"])])
 print("  compare unavailable:", Counter(f["status"] for f in forks if f["category"] == "unknown"))
 print("  forks created in 2026:", sum(1 for f in forks if f["fork_year"] == 2026))
-print("  panel positives:", sum(p["target_next_year"] for p in panel), "of", len(panel))
+print("  panel positives:", sum(p["target_next_year"] == 1 for p in panel), "of", len(panel))
 print("  repos with positive year:", len({p["repo_id"] for p in panel if p["target_next_year"]}))

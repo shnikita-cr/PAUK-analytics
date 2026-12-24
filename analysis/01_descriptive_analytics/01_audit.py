@@ -127,7 +127,7 @@ def audit_panel(panel: list[dict], forks: list[dict], by_repo: list[dict]) -> di
     fallback = [row for row in panel if row["created"] and row["year"] == 2020 and created.get(row["repo_id"]) is None]
     positives_by_year = defaultdict(int)
     for row in panel:
-        positives_by_year[row["year"]] += row["target_next_year"]
+        positives_by_year[row["year"]] += int(row["target_next_year"] == 1)
     forks_by_year = Counter(row["fork_year"] for row in forks)
     return {
         "repos_without_created_at": sorted(repo_id for repo_id, year in created.items() if year is None),
@@ -135,7 +135,7 @@ def audit_panel(panel: list[dict], forks: list[dict], by_repo: list[dict]) -> di
         "panel_rows_by_year": dict(sorted(Counter(row["year"] for row in panel).items())),
         "derivative_targets_by_year": dict(sorted(positives_by_year.items())),
         "forks_by_year": dict(sorted((key, value) for key, value in forks_by_year.items() if key is not None)),
-        "latest_year_is_censored": all(row["target_next_year"] == 0 for row in panel if row["year"] == max(positives_by_year)),
+        "latest_year_is_censored": all(row["target_next_year"] is None for row in panel if row["year"] == max(positives_by_year)),
     }
 
 
@@ -232,7 +232,7 @@ def main() -> None:
     panel = load_reuse_json("panel.json")
     rows = load_csv()
     report = {
-        "snapshot_date": dataset.SNAPSHOT_DATE.isoformat(),
+        "snapshot_date": load_reuse_json("classification_manifest.json")["observed_through"],
         "events": audit_events(forks),
         "categories": audit_categories(forks),
         "panel": audit_panel(panel, forks, load_json("forks_by_repo.json")),

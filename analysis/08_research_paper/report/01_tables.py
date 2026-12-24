@@ -31,7 +31,7 @@ repos_meta = {
 }
 ownership = {row["id"]: row for row in json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))}
 
-INDEPENDENT = {"external", "itmo_other_team", "unknown"}
+INDEPENDENT = {"external", "itmo_other_team"}
 
 
 def parse(value: str | None):
@@ -67,7 +67,7 @@ summary = {
     "repos_with_derivative": len({f["repo_id"] for f in derivative}),
     "repos_with_independent_derivative": len({f["repo_id"] for f in independent_derivative}),
     "panel_rows": len(panel),
-    "panel_positive_rows": sum(p["target_next_year"] for p in panel),
+    "panel_positive_rows": sum(p["target_next_year"] == 1 for p in panel),
     "panel_repos_with_positive": len({p["repo_id"] for p in panel if p["target_next_year"]}),
     "panel_years": dict(sorted(Counter(p["year"] for p in panel).items())),
     "events_by_year": dict(sorted(Counter(f["fork_year"] for f in derivative if f["fork_year"]).items())),

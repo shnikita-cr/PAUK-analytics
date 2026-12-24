@@ -23,7 +23,7 @@ rows = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
 by_id = {row["id"]: row for row in rows}
 forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
 repos_meta = {row["repo_id"]: row for row in json.loads((DATA / "forks_by_repo.json").read_text(encoding="utf-8"))}
-INDEPENDENT = {"external", "itmo_other_team", "unknown"}
+INDEPENDENT = {"external", "itmo_other_team"}
 
 github_of_person = {
     row["id"]: row["github"].casefold()
