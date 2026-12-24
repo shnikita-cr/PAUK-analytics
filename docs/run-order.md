@@ -87,7 +87,7 @@ Run `00_overview` through `06_snapshots` in numeric order. See
 2. `owners.py` (GitHub) writes `data/tables/fork_owners.json`.
 3. `compare.py` (GitHub) writes `data/tables/fork_compare.json`.
 4. `prs.py` (GitHub) writes `data/tables/fork_pulls.json`.
-5. `classify.py` writes `data/03_reuse_methods/forks_classified.json`,
+5. `classify.py --observed-through YYYY-MM-DD` writes `data/03_reuse_methods/forks_classified.json`,
    `data/03_reuse_methods/panel.json`, `data/03_reuse_methods/selection.json`
    and `data/03_reuse_methods/selection-funnel.json`.
 6. `openalex_citations.py` (OpenAlex) writes `data/tables/openalex_cited_by.jsonl`.
@@ -131,8 +131,8 @@ No notebooks. `sensitivity.py` writes `sensitivity.csv`,
 1. `dataset.py` reads the stage 03 panel and the `data/tables/` files and writes
    `data/07_prediction/analytics_dataset.csv`, `analytics_dataset_predictive.csv`
    and `analytics_dataset.md`.
-2. Notebooks: `features_analysis.ipynb`, `pauk_eda_analysis.ipynb`,
-   `pauk_full_analysis_v2.ipynb`.
+2. `temporal.py --observed-through YYYY-MM-DD` builds and evaluates dated-event features.
+3. `temporal_validation.ipynb` presents temporal metrics. The other notebooks describe snapshot and retrospective associations; do not use their grouped random-fold scores as future-year forecasting results.
 
 ### 08_research_paper
 
@@ -161,3 +161,30 @@ Current graph statistics alone cannot establish a person's or repository's
 historical graph state.
 
 `analysis/07_5_graph_visualization/` is empty.
+
+
+## Current post-graph research experiment
+
+After the updated stages 01 and 02 and the local stage 03 acquisition, use:
+
+```bash
+uv run python export_data.py --source neo4j --stage 05_social_analytics
+uv run python analysis/run_after_graph.py --observed-through YYYY-MM-DD
+```
+
+Replace the date with the latest day jointly covered by the local GitHub lists
+and comparisons, based on acquisition records. Stage 05 needs the local
+`05_social_analytics` query export. The runner issues no GitHub/OpenAlex requests.
+It recalculates stages 03, 04, 06, 07 and 05, then joins the active graph capture
+in stage 08.
+
+The runner builds a reproducible benchmark annotation sample. Complete
+`data/04_reuse_comparison/benchmark_labels.csv` according to
+`docs/research/experiment.md`. Then run the runner with `--evaluate-labels` to
+include benchmark metrics. The script retains the annotation file on repeated runs.
+
+Run `analysis/07_prediction/temporal_validation.ipynb` and
+`analysis/08_research_paper/current_results.ipynb` after the calculations.
+Use these tables and figures for the research presentation, rather than earlier
+stored results. See `docs/research/related-work.md` and
+`docs/research/presentation-outline.md`.
