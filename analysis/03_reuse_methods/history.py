@@ -7,6 +7,7 @@ disk so a later run needs no network access.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -38,9 +39,22 @@ def daily_counts(weeks):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
     panel = json.loads((OUT / "panel.json").read_text(encoding="utf-8"))
     ownership = {row["id"]: row for row in load_json("repo_ownership.json")}
     repo_ids = sorted({row["repo_id"] for row in panel if row["repo_id"] in ownership})
+    if args.offline:
+        missing = []
+        for repo_id in repo_ids:
+            row = ownership[repo_id]
+            key = f"{row['owner']}__{row['name']}".lower()
+            if not (RAW / f"{key}.json").is_file():
+                missing.append(key)
+        if missing:
+            parser.error(f"Missing star history cache ({len(missing)} repositories): "
+                         f"{', '.join(missing[:10])}. Run history.py to collect missing records.")
     rows = []
     daily = []
 
@@ -52,6 +66,8 @@ def main() -> None:
         if path.is_file():
             record = json.loads(path.read_text(encoding="utf-8"))
         else:
+            if args.offline:
+                raise FileNotFoundError(path)
             status, meta = gh.get(f"{gh.API}/repos/{owner}/{name}")
             weeks, pages = gh.paged(
                 f"{gh.API}/repos/{owner}/{name}/stargazers/history", limit=100, per_page=30
