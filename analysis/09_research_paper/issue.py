@@ -17,7 +17,7 @@ import json
 from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -91,7 +91,7 @@ def main() -> None:
             f"| {cell(row.get('llm_confidence'))} | {cell(reason)} |"
         )
 
-    path = (stage_data("08_research_paper") / "issue_pauk.md")
+    path = (stage_data("09_research_paper") / "issue_pauk.md")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"issue data -> {path}")
     print(f"  candidates: {len(candidates)}")

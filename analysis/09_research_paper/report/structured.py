@@ -1,7 +1,7 @@
 """Build structured interim and question-mapped reports from local artifacts.
 
 Run:
-  uv run python analysis/08_research_paper/report/structured.py
+  uv run python analysis/09_research_paper/report/structured.py
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "analysis" / "04_reuse_comparison"))
 from reuse_matrix import compute  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 
 
 def jload(path: Path):
@@ -440,10 +440,10 @@ def main():
     ctx = gather()
     interim = build_interim(ctx)
     questions = build_questions(ctx)
-    (stage_data("08_research_paper") / "report_interim.md").write_text(interim, encoding="utf-8")
-    (stage_data("08_research_paper") / "report_questions.md").write_text(questions, encoding="utf-8")
-    print("written:", (stage_data("08_research_paper") / "report_interim.md"))
-    print("written:", (stage_data("08_research_paper") / "report_questions.md"))
+    (stage_data("09_research_paper") / "report_interim.md").write_text(interim, encoding="utf-8")
+    (stage_data("09_research_paper") / "report_questions.md").write_text(questions, encoding="utf-8")
+    print("written:", (stage_data("09_research_paper") / "report_interim.md"))
+    print("written:", (stage_data("09_research_paper") / "report_questions.md"))
 
 
 if __name__ == "__main__":

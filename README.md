@@ -15,7 +15,7 @@ Research on local PAUK MongoDB and Neo4j exports.
 | analysis/06_statistical_validation | Statistical checks |
 | analysis/07_prediction | Feature table and experiments |
 | analysis/07_5_graph_visualization | Interactive graph exploration |
-| analysis/08_research_paper | Research reports |
+| analysis/09_research_paper | Research reports |
 | data/source | Raw database and API exports, query snapshots and caches |
 | data/tables | Common extracted tables, node_ and rel_ Parquet tables |
 | data/<stage> | Outputs from the corresponding stage |

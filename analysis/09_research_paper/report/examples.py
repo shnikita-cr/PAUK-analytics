@@ -15,7 +15,7 @@ import json
 from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 selection = set(json.loads(((stage_data("03_reuse_methods") / "selection.json")).read_text(encoding="utf-8"))["repo_ids"])
 forks = [f for f in json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8")) if f["repo_id"] in selection]
 

@@ -1,7 +1,7 @@
 """Build the full scientific answer notebook from local artifacts.
 
 Run:
-  uv run python analysis/08_research_paper/report/notebook.py
+  uv run python analysis/09_research_paper/report/notebook.py
 """
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from nbclient import NotebookClient
 
 from config import ROOT, stage_data  # noqa: E402
 
-OUT = stage_data("08_research_paper")
-NB = ROOT / "analysis" / "08_research_paper" / "pauk_scientific_answers.ipynb"
+OUT = stage_data("09_research_paper")
+NB = ROOT / "analysis" / "09_research_paper" / "pauk_scientific_answers.ipynb"
 
 
 def md(text: str):
@@ -56,7 +56,7 @@ CELLS = [
     Ячейка ниже загружает локальные артефакты и показывает границы выборки. Все последующие таблицы считаются из этих же объектов, без ручных правок чисел.
     """),
     code("""\
-    # uv run jupyter execute analysis/08_research_paper/pauk_scientific_answers.ipynb --inplace
+    # uv run jupyter execute analysis/09_research_paper/pauk_scientific_answers.ipynb --inplace
     from __future__ import annotations
 
     import json
@@ -80,7 +80,7 @@ CELLS = [
     sys.path.insert(0, str(ROOT / "analysis" / "common"))
     from config import TABLES, stage_data
     DATA = TABLES
-    OUT = stage_data("08_research_paper")
+    OUT = stage_data("09_research_paper")
 
     sys.path.insert(0, str(ROOT / "analysis" / "04_reuse_comparison"))
     from reuse_matrix import compute  # noqa: E402
@@ -2336,7 +2336,7 @@ CELLS = [
     4. Построить графовые сети и посчитать центральности, компоненты и сообщества.
     5. Повторить корреляции и проверить устойчивость на strict и broad выборках.
 
-    Воспроизводимость: блокнот читает только локальные файлы. Генератор находится в `analysis/08_research_paper/report/notebook.py`, команда запуска приведена в его заголовке.
+    Воспроизводимость: блокнот читает только локальные файлы. Генератор находится в `analysis/09_research_paper/report/notebook.py`, команда запуска приведена в его заголовке.
     """),
 ]
 

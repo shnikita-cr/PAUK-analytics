@@ -157,14 +157,14 @@ No notebooks. `sensitivity.py` writes `sensitivity.csv`,
 2. `temporal.py --observed-through YYYY-MM-DD` builds and evaluates dated-event features.
 3. `temporal_validation.ipynb` presents temporal metrics. The other notebooks describe snapshot and retrospective associations; do not use their grouped random-fold scores as future-year forecasting results.
 
-### 08_research_paper
+### 09_research_paper
 
 `run.py` runs `research_tables.py` and the runner then executes `current_results.ipynb`
 and `pauk_scientific_answers.ipynb` in name order.
 
 The older report generators run on demand in this order:
 
-1. `issue.py` writes `data/08_research_paper/issue_pauk.md`.
+1. `issue.py` writes `data/09_research_paper/issue_pauk.md`.
 2. `report/tables.py` writes `summary.json`, `forks.csv`, `report_tables.md`.
 3. `report/checks.py`, `report/variants.py`, `report/final.py`,
    `report/examples.py` (console only), `report/appendix.py` writes `appendix.md`.
@@ -172,7 +172,7 @@ The older report generators run on demand in this order:
 5. `report/structured.py` imports `reuse_matrix.compute` and writes
    `report_interim.md` (overwrites `interim.py`) and `report_questions.md`.
 6. `report/notebook.py` builds and executes
-   `analysis/08_research_paper/pauk_scientific_answers.ipynb`. There is no `09`.
+   `analysis/09_research_paper/pauk_scientific_answers.ipynb`. There is no `09`.
 
 ## Cross-stage artifacts
 
@@ -209,6 +209,6 @@ The run builds a reproducible benchmark annotation sample. Complete
 metrics. The script retains the annotation file on repeated runs.
 
 Use the tables and figures from `analysis/07_prediction/temporal_validation.ipynb`
-and `analysis/08_research_paper/current_results.ipynb` for the research
+and `analysis/09_research_paper/current_results.ipynb` for the research
 presentation, rather than earlier stored results. See
 `docs/research/related-work.md` and `docs/research/presentation-outline.md`.

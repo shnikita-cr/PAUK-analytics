@@ -17,7 +17,7 @@ from datetime import datetime
 from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 
 forks = json.loads(((stage_data("03_reuse_methods") / "forks_classified.json")).read_text(encoding="utf-8"))
 panel = json.loads(((stage_data("03_reuse_methods") / "panel.json")).read_text(encoding="utf-8"))

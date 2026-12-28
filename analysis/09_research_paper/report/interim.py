@@ -24,8 +24,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
-FIG = (stage_data("08_research_paper") / "figures")
+OUT = stage_data("09_research_paper")
+FIG = (stage_data("09_research_paper") / "figures")
 FIG.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(ROOT / "analysis" / "04_reuse_comparison"))
@@ -254,7 +254,7 @@ def main() -> None:
         "# Промежуточные итоги: переиспользование научного ПО ИТМО",
         "",
         f"Граф: снимок сервера от {snapshot}. Данные GitHub собраны 2026-12-15 и 2026-12-16. "
-        "Все числа пересчитываются одной командой: `uv run python analysis/08_research_paper/report/interim.py`.",
+        "Все числа пересчитываются одной командой: `uv run python analysis/09_research_paper/report/interim.py`.",
         "",
         "## 1. Выборка",
         "",
@@ -390,8 +390,8 @@ def main() -> None:
     ]
 
     text = "\n".join(L) + "\n"
-    (stage_data("08_research_paper") / "report_interim.md").write_text(text, encoding="utf-8")
-    print("записано:", (stage_data("08_research_paper") / "report_interim.md"))
+    (stage_data("09_research_paper") / "report_interim.md").write_text(text, encoding="utf-8")
+    print("записано:", (stage_data("09_research_paper") / "report_interim.md"))
     print("figures:", sorted(p.name for p in FIG.glob("*.png")))
 
 

@@ -19,7 +19,7 @@ from collections import defaultdict
 from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 OUT.mkdir(parents=True, exist_ok=True)
 GITHUB = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 
@@ -134,7 +134,7 @@ def main() -> None:
     ):
         lines += list_section(title, rows)
 
-    path = (stage_data("08_research_paper") / "appendix.md")
+    path = (stage_data("09_research_paper") / "appendix.md")
     path.write_text("\n".join(lines), encoding="utf-8")
     print(f"appendix -> {path} ({len(lines)} lines)")
     print(f"  IMPLEMENTS: {len(ownership)} -> ITMO {len(selected)} -> no forks {len(without_forks)} -> selected {len(selection)}")

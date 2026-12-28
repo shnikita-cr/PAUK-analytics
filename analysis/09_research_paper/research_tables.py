@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from config import NEO4J, TABLES, stage_data  # noqa: E402
 from neo4j_client import snapshot_directory  # noqa: E402
 
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 METRICS = ["degree", "strength", "pagerank", "betweenness", "core_number", "clustering",
            "hops_mean_distance", "hops_reachable_ratio", "inverse_weight_mean_distance"]
 

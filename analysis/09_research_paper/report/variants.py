@@ -17,7 +17,7 @@ from collections import defaultdict
 from config import TABLES, stage_data  # noqa: E402
 
 DATA = TABLES
-OUT = stage_data("08_research_paper")
+OUT = stage_data("09_research_paper")
 
 rows = json.loads((DATA / "repo_ownership.json").read_text(encoding="utf-8"))
 by_id = {row["id"]: row for row in rows}
