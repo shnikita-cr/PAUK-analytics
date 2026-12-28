@@ -157,10 +157,17 @@ def main():
     if previous.get("input_hash") != digest:
         metrics_path.unlink(missing_ok=True)
         manifest_path.unlink(missing_ok=True)
-    if args.evaluate:
-        labels = pd.read_csv(labels_path, dtype=str, keep_default_na=False)
-        if labels.loc[labels.label.isin(["yes", "no"]), "reference"].str.strip().eq("").any():
-            raise ValueError("Definite labels require a reference")
+    labels = pd.read_csv(labels_path, dtype=str, keep_default_na=False)
+    valid = labels.label.isin(["yes", "no", "uncertain"])
+    ids_match = labels.candidate_id.is_unique and set(labels.candidate_id) == set(selected.candidate_id)
+    references = labels.loc[labels.label.isin(["yes", "no"]), "reference"].str.strip().ne("").all()
+    complete = bool(valid.all() and ids_match and references and len(labels))
+    (OUT / "benchmark_status.json").write_text(json.dumps({
+        "status": "complete" if complete else "incomplete_or_stale",
+        "annotated": int(valid.sum()), "sample_size": len(selected), "ids_match": bool(ids_match),
+        "references_present": bool(references),
+    }, indent=2), encoding="utf-8")
+    if args.evaluate and complete:
         evaluate(selected, labels[["candidate_id", "label"]]).to_csv(
             metrics_path, index=False)
         manifest_path.write_text(json.dumps({"input_hash": digest, "seed": args.seed,

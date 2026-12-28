@@ -68,7 +68,7 @@ def correlation_report(frame, fields, title):
         shrink=0.7,
         label="ρ Спирмена",
     )
-    fig.suptitle(title, size=14)
+    fig.suptitle(f"{title} | Spearman correlation, at least 3 pairs", size=14)
     finish(fig)
 
 
@@ -139,6 +139,8 @@ def concentration(frame, field, title):
         xlim=(0, 100),
         ylim=(0, 100),
     )
+    if not any(row["Сумма значений"] for row in rows):
+        ax.text(.5, .5, "Сумма равна нулю, доля не определена", transform=ax.transAxes, ha="center")
     ax.legend(loc="upper left", fontsize=9)
     ax.set_title(title)
     show_table(f"Концентрация: {title}", pd.DataFrame(rows))

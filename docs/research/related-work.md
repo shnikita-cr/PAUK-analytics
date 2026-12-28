@@ -26,3 +26,13 @@ published scores directly against PAUK's average precision. A quantitative compa
 uses common pairs, labels, target definitions and time windows. The PAUK models adopt
 feature families from prior work; they do not claim to reproduce GitScholar's model
 or predict its citation target.
+
+## Current comparisons
+
+Stage 08 compares popularity and prior activity ranks against logistic regression
+and random forests on the same PAUK targets and folds. Its ablation tables
+report each feature group alone and after removing it. The candidate comparison
+uses stage 04 independent labels to compare fork, import, dependency, mention
+and citation rules with a combined model. These rules follow the criteria in the
+table above. They do not reproduce the full training procedures of the cited
+papers. Report candidate recall only within the retrieved union.

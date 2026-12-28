@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+from repository_rows import unique_repositories  # noqa: E402
+
 import gh  # noqa: E402
 from config import TABLES, stage_data  # noqa: E402
 
@@ -17,12 +19,18 @@ ENDPOINTS = {
     "pull_request": ("pulls", "application/vnd.github+json"),
     "issue": ("issues", "application/vnd.github+json"),
     "release": ("releases", "application/vnd.github+json"),
+    "activity": ("events", "application/vnd.github+json"),
 }
 OUT = stage_data("03_reuse_methods") / "repository_events"
 
 
 def event_record(kind, item):
     """Keep only fields needed for dated analysis."""
+    if kind == "fork":
+        return {"id": item.get("id"), "created_at": item.get("created_at"), "full_name": item.get("full_name"),
+                "default_branch": item.get("default_branch"), "owner": (item.get("owner") or {}).get("login")}
+    if kind == "activity":
+        return {"id": item.get("id"), "type": item.get("type"), "created_at": item.get("created_at")}
     if kind == "star":
         return {"id": (item.get("user") or {}).get("id"), "created_at": item.get("starred_at")}
     if kind == "commit":
@@ -65,7 +73,8 @@ def collect_endpoint(repo, kind, endpoint, accept, path):
         gh.session.headers["Accept"] = previous
     temp.replace(path)
     meta = {"repository": repo, "kind": kind, "status": status, "complete": status == 200,
-            "pages": page, "records": count, "captured_at": datetime.now(UTC).isoformat()}
+            "pages": page, "records": count, "captured_at": datetime.now(UTC).isoformat(),
+            "scope": {"commit": "default_branch", "activity": "recent_feed"}.get(kind, "current_visible_records")}
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 
@@ -75,8 +84,9 @@ def main():
     parser.add_argument("--refresh", action="store_true", help="Collect a new capture for completed endpoints")
     args = parser.parse_args()
     with (TABLES / "graph_repositories.jsonl").open(encoding="utf-8") as stream:
-        repos = [json.loads(line) for line in stream if line.strip()]
+        repos = unique_repositories(json.loads(line) for line in stream if line.strip())
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "manifest.json").unlink(missing_ok=True)
     manifest = []
     for row in repos:
         url = urlparse(row.get("url") or "")
@@ -85,10 +95,21 @@ def main():
             manifest.append({"repo_id": row["id"], "status": "unsupported_url"})
             continue
         repo = "/".join(parts).removesuffix(".git")
+        from cache import digest
+        directory = OUT / digest(row["id"])
+        directory.mkdir(parents=True, exist_ok=True)
+        metadata_path = directory / "repository.json"
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+        if args.refresh or metadata.get("status") != 200 or metadata.get("repository") != repo:
+            status, payload = gh.get(f"{gh.API}/repos/{repo}")
+            fields = ("description", "language", "created_at", "pushed_at", "archived", "stargazers_count",
+                      "forks_count", "default_branch", "topics", "full_name", "id")
+            metadata = {"repository": repo, "status": status, "captured_at": datetime.now(UTC).isoformat(),
+                        "fields": {k: payload.get(k) for k in fields} if isinstance(payload, dict) else {}}
+            metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         for kind, (endpoint, accept) in ENDPOINTS.items():
             # Hash IDs to avoid path traversal and Windows filename restrictions.
-            from cache import digest
-            path = OUT / digest(row["id"]) / f"{kind}.jsonl"
+            path = directory / f"{kind}.jsonl"
             meta_path = path.with_suffix(".json")
             meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
             if args.refresh or not path.exists() or not meta.get("complete") or meta.get("repository") != repo:

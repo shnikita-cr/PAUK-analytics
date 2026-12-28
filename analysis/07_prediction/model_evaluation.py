@@ -1,4 +1,6 @@
 """Compare models on identical folds and feature groups."""
+import re
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -61,7 +63,7 @@ def evaluate(frame, groups, *, temporal):
             folds = [(str(i), valid.iloc[train], valid.iloc[test])
                      for i, (train, test) in enumerate(split.split(valid, valid[target]))]
         for fold, train, test in folds:
-            if train[target].nunique() < 2 or test[target].nunique() < 2:
+            if train[target].nunique() < 2 or test.empty:
                 continue
             y = test[target].astype(int)
             baseline = {"constant_prevalence": np.repeat(train[target].mean(), len(test))}
@@ -70,13 +72,28 @@ def evaluate(frame, groups, *, temporal):
                                      ("prior_activity_rank", "commits_to_year")):
                     if field in test and test[field].notna().all():
                         baseline[label] = test[field].to_numpy()
+            if not temporal:
+                for label, field in (("fork_popularity_rank", "forks"),
+                                     ("prior_activity_rank", "upstream_commits")):
+                    if field == "forks" and target in {"target_fork", "target_modified_fork",
+                            "target_derivative", "target_owner_commit", "target_any_signal"}:
+                        continue
+                    if field in test and test[field].notna().all():
+                        baseline[label] = test[field].to_numpy()
             runs = [(name, "baseline", scores) for name, scores in baseline.items()]
             for group, fields in feature_sets(groups):
-                fields = [f for f in fields if f in train and train[f].notna().any()]
+                excluded = set()
+                if not temporal:
+                    if target in {"target_fork", "target_modified_fork", "target_derivative",
+                                  "target_owner_commit", "target_any_signal"}:
+                        excluded.add("forks")
+                    if target in {"target_citation", "target_any_signal"}:
+                        excluded.add("citing_works")
+                fields = [f for f in fields if f not in excluded and f in train and train[f].notna().any()]
                 if not fields:
                     continue
                 x_train, x_test = prepare(train[fields]), prepare(test[fields])
-                if "title_text" in fields and not x_train.title_text.str.strip().any():
+                if "title_text" in fields and not x_train.title_text.map(lambda text: bool(re.search(r"(?u)\b\w\w+\b", text))).any():
                     fields.remove("title_text")
                     x_train, x_test = x_train[fields], x_test[fields]
                 if not fields:
@@ -88,12 +105,16 @@ def evaluate(frame, groups, *, temporal):
             for name, group, scores in runs:
                 metrics.append({"target": target, "fold": fold, "model": name, "features": group,
                                 "train_rows": len(train), "test_rows": len(test), "positives": int(y.sum()),
-                                "average_precision": average_precision_score(y, scores),
-                                "roc_auc": roc_auc_score(y, scores)})
+                                "average_precision": average_precision_score(y, scores) if y.sum() else None,
+                                "roc_auc": roc_auc_score(y, scores) if y.nunique() == 2 else None})
                 predictions.extend({"repo_id": rid, "target": target, "fold": fold, "model": name,
                                     "features": group, "actual": int(actual), "score": float(score)}
                                    for rid, actual, score in zip(test.repo_id, y, scores, strict=True))
-    return pd.DataFrame(metrics), pd.DataFrame(predictions), pd.DataFrame(coverage)
+    metric_columns = ["target", "fold", "model", "features", "train_rows", "test_rows",
+                      "positives", "average_precision", "roc_auc"]
+    prediction_columns = ["repo_id", "target", "fold", "model", "features", "actual", "score"]
+    return (pd.DataFrame(metrics, columns=metric_columns),
+            pd.DataFrame(predictions, columns=prediction_columns), pd.DataFrame(coverage))
 
 
 def snapshot_main():

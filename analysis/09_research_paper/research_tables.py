@@ -12,9 +12,9 @@ OUT = stage_data("09_research_paper")
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for stage, names in {
-        "07_prediction": ("target_coverage.csv", "temporal_coverage.csv", "snapshot_coverage.csv",
+        "07_prediction": ("target_coverage.csv", "feature_coverage.csv", "temporal_coverage.csv", "snapshot_coverage.csv",
                           "temporal_metrics.csv", "snapshot_metrics.csv"),
-        "08_competitor_benchmark": ("paired_comparison.csv", "ablation.csv", "candidate_rule_metrics.csv", "status.json"),
+        "08_competitor_benchmark": ("paired_comparison.csv", "ablation.csv", "candidate_rule_metrics.csv", "annotated_comparison.csv", "annotation_status.json", "status.json"),
     }.items():
         for name in names:
             source = stage_data(stage) / name

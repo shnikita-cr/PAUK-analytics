@@ -15,6 +15,7 @@ def main() -> None:
         raise SystemExit("Set PAUK_OBSERVED_THROUGH or pass --observed-through to analysis/run_stage.py")
     observed_through = date.fromisoformat(raw).isoformat()
     run(HERE / "feature_matrix.py")
+    run(HERE / "data_quality.py")
     run(HERE / "model_evaluation.py")
     run(HERE / "temporal_multitarget.py", "--observed-through", observed_through)
 

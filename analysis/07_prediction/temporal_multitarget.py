@@ -1,12 +1,10 @@
 """Evaluate dated outcomes with expanding windows and snapshot outcomes with stratified folds."""
 import argparse
-import json
 from collections import defaultdict
 from datetime import date
 from itertools import combinations
 
 import pandas as pd
-
 from feature_matrix import OUT
 from matrix_sources import STAGE, read_json, read_lines, signal_records, sources
 
@@ -41,6 +39,10 @@ def historical_rows(data, through):
     from cache import digest
 
     dated = {}
+    citation_path = STAGE / "citation_coverage.json"
+    citation_rows = read_json(citation_path) if citation_path.exists() else []
+    citation_dates = {r["source"]: r["captured_at"][:10] for r in citation_rows if r.get("dated_complete")}
+    rows = []
     for rid in repos:
         for kind in ("fork", "commit", "star"):
             cap = captures.get((rid, kind), {})
@@ -53,19 +55,29 @@ def historical_rows(data, through):
         if record.get("is_derivative") and record.get("first_own_commit"):
             derivatives[record["repo_id"]].append(int(record["first_own_commit"][:4]))
 
-    for year in range(min(pub_years, default=through.year), through.year + 1):
+    def creation_date(rid, repo):
+        path = STAGE / "repository_events" / digest(rid) / "repository.json"
+        meta = (read_json(path).get("fields") or {}) if path.exists() else {}
+        return repo.get("created_at") or lists.get(rid, {}).get("created_at") or meta.get("created_at")
+
+    created_dates = {rid: creation_date(rid, repo) for rid, repo in repos.items()}
+    born_years = [int(created[:4])
+                  for created in created_dates.values() if created]
+    for year in range(min([*pub_years, *born_years], default=through.year), through.year + 1):
         for pid in pub_years[year]:
             for a, b in combinations(sorted(authors[pid]), 2):
                 neighbours[a].add(b)
                 neighbours[b].add(a)
         if date(year, 12, 31) >= through or date(year + 1, 12, 31) > through:
             continue
-        for rid, repo in repos.items():
-            created = repo.get("created_at") or lists.get(rid, {}).get("created_at")
+        for rid in repos:
+            created = created_dates[rid]
             if not created or int(created[:4]) > year:
                 continue
             _, events, coverage = signals[rid]
             coverage = coverage.copy()
+            coverage["citation"] = bool(links[rid]) and all(
+                citation_dates.get(pid, "") >= through.isoformat() for pid in links[rid])
             dates = {k: [int(v[:4]) for v in values] for k, values in events.items()}
             for kind in ("fork", "commit", "star"):
                 if (rid, kind) in dated:
@@ -92,7 +104,7 @@ def historical_rows(data, through):
                 row[f"target_{kind}"] = (int(year + 1 in dates.get(kind, []))
                                          if coverage.get(kind) else None)
             if coverage.get("modified_fork"):
-                first = derivatives[rid]
+                first = [int(v[:4]) for v in events.get("derivative", [])] or derivatives[rid]
                 row["target_derivative_first_commit_proxy"] = int(year + 1 in first)
             else:
                 row["target_derivative_first_commit_proxy"] = None

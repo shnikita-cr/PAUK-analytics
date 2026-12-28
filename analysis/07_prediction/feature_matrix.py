@@ -7,7 +7,6 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
-
 from matrix_sources import SIGNALS, indexed, name_key, signal_records, sources
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
@@ -22,7 +21,7 @@ GROUPS = {
               "author_core_number_mean", "author_clustering_mean", "coauthor_density"],
     "people": ["authors", "developers", "intersection", "jaccard", "department_count",
                "itmo_author_share", "contact_mean"],
-    "text": ["title_words", "title_text"],
+    "text": ["title_words", "description_words", "title_text"],
 }
 
 
@@ -74,7 +73,8 @@ def build(data, teams, at):
     ownership = indexed(data["ownership"], "id")
     pubs = indexed(data["publications"], "id")
     forks = indexed(data["fork_lists"], "repo_id")
-    stars = indexed(data["stars"], "repo_id")
+    mongo = indexed(data.get("mongo_repositories", []), "id")
+    corpus = {name_key(r.get("full_name")): r for r in data["corpus"] if r.get("full_name")}
     links = defaultdict(set)
     citing = defaultdict(set)
     for row in data["implements"]:
@@ -83,25 +83,37 @@ def build(data, teams, at):
         for rid in row["source_repos"]:
             citing[rid].add(row["citing_id"])
     signals = signal_records(data)
+    from matrix_sources import STAGE, read_json
+
+    from cache import digest
+    manifest = STAGE / "repository_events" / "manifest.json"
+    captures = {(r["repo_id"], r.get("kind")): r for r in (read_json(manifest) if manifest.exists() else [])}
     rows = []
     for rid, repo in sorted(repos.items()):
         meta = ownership.get(rid, {})
         listing = forks.get(rid, {})
-        history = stars.get(rid, {})
         years = [int(pubs[p]["year"]) for p in links[rid] if p in pubs and pubs[p].get("year")]
         title = " ".join(str(pubs[p].get("title") or "") for p in sorted(links[rid]) if p in pubs).strip()
         created = repo.get("created_at") or listing.get("created_at")
-        age = (at - date.fromisoformat(created[:10])).days if created else None
         labels = signals[rid][0]
-        commit_file = listing.get("api_status") == 200
+        commit_capture = captures.get((rid, "commit"), {})
+        metadata_path = STAGE / "repository_events" / digest(rid) / "repository.json"
+        metadata = read_json(metadata_path) if manifest.exists() and metadata_path.exists() else {}
+        fields = metadata.get("fields") or {}
+        created = created or fields.get("created_at")
+        age = (at - date.fromisoformat(created[:10])).days if created else None
+        name = name_key(repo.get("url") or f"{meta.get('owner', '')}/{meta.get('name', '')}")
+        description = (fields.get("description") or mongo.get(rid, {}).get("description")
+                       or corpus.get(name, {}).get("description") or "")
         row = {
-            "repo_id": rid, "name": name_key(repo.get("url") or f"{meta.get('owner', '')}/{meta.get('name', '')}"),
+            "repo_id": rid, "name": name,
             "selected": int(rid in data["selection"]), "publication_count": len(links[rid]),
             "publication_year_span": max(years) - min(years) if years else None,
-            "citing_works": len(citing[rid]) if citing[rid] else None,
+            "citing_works": len(citing[rid]) if citing[rid] or labels.get("citation") == 0 else None,
             "age_days": age, "stars": repo.get("stars_num"), "forks": repo.get("forks_num"),
-            "upstream_commits": history.get("upstream_commits") if commit_file else None,
-            "title_text": title, "title_words": len(re.findall(r"\w+", title)) if title else None,
+            "upstream_commits": commit_capture.get("records") if commit_capture.get("complete") else None,
+            "title_text": (title + " " + description).strip(),
+            "description_words": len(re.findall(r"\w+", description)) if description else None, "title_words": len(re.findall(r"\w+", title)) if title else None,
             **teams.get(rid, {}),
             **{f"target_{k}": labels.get(k) for k in SIGNALS},
         }
@@ -117,15 +129,14 @@ def build(data, teams, at):
 
 
 def main():
-    from config import ROOT
     from dotenv import dotenv_values
+
+    from config import ROOT
 
     # The collection date is a snapshot boundary, not a guessed current date.
     env = dotenv_values(ROOT / ".env")
-    through = env.get("PAUK_OBSERVED_THROUGH")
-    if not through:
-        from os import environ
-        through = environ.get("PAUK_OBSERVED_THROUGH")
+    from os import environ
+    through = environ.get("PAUK_OBSERVED_THROUGH") or env.get("PAUK_OBSERVED_THROUGH")
     if not through:
         raise ValueError("Set PAUK_OBSERVED_THROUGH")
     at = date.fromisoformat(through)

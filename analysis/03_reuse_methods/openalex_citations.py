@@ -15,8 +15,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import json
 import re
+from datetime import UTC, datetime
 
-from config import TABLES  # noqa: E402
+from cache import write_json  # noqa: E402
+from config import TABLES, stage_data  # noqa: E402
 from openalex import API, API_KEY, MAILTO, cached_get
 
 DATA = TABLES
@@ -78,8 +80,12 @@ def main() -> None:
     graph_dois = {normalize_doi(row.get("doi")) for row in graph if row.get("doi")}
 
     rows = []
+    coverage = []
     for i, source in enumerate(sources, 1):
-        for work in citing_works(source):
+        works = citing_works(source)
+        coverage.append({"source": source, "captured_at": datetime.now(UTC).isoformat(),
+                         "records": len(works), "dated_complete": all(w.get("publication_year") for w in works)})
+        for work in works:
             citing_id = re.sub(r"^.*/", "", work.get("id") or "")
             doi = normalize_doi(work.get("doi"))
             rows.append(
@@ -98,6 +104,7 @@ def main() -> None:
     with OUT_FILE.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    write_json(stage_data("03_reuse_methods") / "citation_coverage.json", coverage)
     assert len({r["source"] for r in rows}) <= len(sources)
     in_graph = sum(1 for r in rows if r["in_graph"])
     print(f"sources: {len(sources)} | citing rows: {len(rows)} | citing works inside the graph: {in_graph}")

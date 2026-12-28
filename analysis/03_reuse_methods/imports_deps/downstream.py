@@ -48,7 +48,7 @@ def module_names(full: str, package: str | None) -> list[str]:
     return out[:3]
 
 
-def search(q: str) -> tuple[int, list[dict]]:
+def search(q: str) -> tuple[int, list[dict], bool]:
     status = 0
     for _ in range(3):
         try:
@@ -64,9 +64,12 @@ def search(q: str) -> tuple[int, list[dict]]:
             time.sleep(int(r.headers.get("retry-after") or 30))
             continue
         if not r.ok:
-            return status, []
-        return status, r.json().get("items") or []
-    return status, []
+            return status, [], False
+        payload = r.json()
+        items = payload.get("items") or []
+        complete = not payload.get("incomplete_results", True) and payload.get("total_count") == len(items)
+        return status, items, complete
+    return status, [], False
 
 
 def main() -> None:
@@ -86,7 +89,7 @@ def main() -> None:
         fork_names.add((m.group(1) if m else name).lower().removesuffix(".git"))
 
     rows = []
-    seen_queries: dict[str, tuple[int, list[dict]]] = {}
+    seen_queries: dict[str, tuple[int, list[dict], bool]] = {}
     for repo_id in sel["repo_ids"]:
         meta = graph.get(repo_id) or {}
         full = repo_name(meta.get("url") or "")
@@ -105,8 +108,9 @@ def main() -> None:
                     seen_queries[q] = search(q)
                     print(f"[{len(seen_queries)}] {q} -> {seen_queries[q][0]}", flush=True)
                     time.sleep(SLEEP)
-                _, items = seen_queries[q]
-                kinds.setdefault(kind, {"repos": {}})
+                _, items, complete = seen_queries[q]
+                kinds.setdefault(kind, {"repos": {}, "complete": True})
+                kinds[kind]["complete"] &= complete
                 for it in items:
                     name = it["repository"]["full_name"]
                     if name.lower() == full.lower():
@@ -114,7 +118,7 @@ def main() -> None:
                     same_owner = name.split("/")[0].lower() == owner
                     kinds[kind]["repos"][name] = same_owner
         rows.append({"repo_id": repo_id, "full_name": full,
-                     "queries": {k: {"downstream": [{"repo": r, "same_owner": o}
+                     "queries": {k: {"complete": v["complete"], "downstream": [{"repo": r, "same_owner": o}
                                                    for r, o in v["repos"].items()]}
                                  for k, v in kinds.items()}})
 

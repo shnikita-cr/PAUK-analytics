@@ -21,10 +21,14 @@ def main() -> None:
     run(HERE / "classify.py", "--observed-through", observed_through)
     run(HERE / "history.py", *([] if collect else ["--offline"]))
     if collect:
-        run(HERE / "repository_events.py", "--refresh")
+        run(HERE / "repository_events.py")
+        run(HERE / "full_fork_signals.py")
         for name in ("openalex_citations.py", "corpus.py", "imports_deps/pypi_names.py",
                      "imports_deps/downstream.py", "fedot/family.py", "fedot/dependents.py"):
             run(HERE / name)
+    from config import stage_data
+    if (stage_data("03_reuse_methods") / "repository_events" / "manifest.json").exists():
+        run(HERE / "event_quality.py")
 
 
 if __name__ == "__main__":
