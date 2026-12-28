@@ -1,5 +1,5 @@
 """Run the research stage in dependency order."""
-import argparse
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -10,11 +10,12 @@ from stage_runner import run  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--observed-through", type=date.fromisoformat, required=True)
-    options = parser.parse_args()
+    raw = os.environ.get("PAUK_OBSERVED_THROUGH")
+    if raw is None:
+        raise SystemExit("Set PAUK_OBSERVED_THROUGH or pass --observed-through to analysis/run_stage.py")
+    observed_through = date.fromisoformat(raw).isoformat()
     run(HERE / "dataset.py")
-    run(HERE / "temporal.py", "--observed-through", options.observed_through.isoformat())
+    run(HERE / "temporal.py", "--observed-through", observed_through)
 
 
 if __name__ == "__main__":

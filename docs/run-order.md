@@ -1,12 +1,25 @@
 # Run order
 
-How to reproduce the analysis from the local database dumps. The first cell of every
-notebook carries its own command: `uv run jupyter execute <path> --inplace`.
+How to reproduce the analysis from the local database dumps. One command runs a
+stage folder:
+
+```bash
+uv run python analysis/run_stage.py 03
+uv run python analysis/run_stage.py 03 04 05 06 07 08 --observed-through YYYY-MM-DD
+uv run python analysis/run_stage.py
+```
+
+`analysis/run_stage.py` accepts stage numbers or folder paths; with no arguments it
+runs all stages in numeric order. For every folder it first executes `run.py`, then
+the notebooks in file name order with `jupyter execute --inplace`, so saved tables
+and figures are already present when the notebooks run. It loads `.env` into the
+child processes and forwards `--observed-through`, `--collect` and
+`--evaluate-labels` to the stage scripts that read them.
 
 Notebook files are UTF-8. On Windows with a non-UTF-8 default code page, `jupyter
 execute` reads them in the system code page and fails on Cyrillic text, so `.env`
-sets `PYTHONUTF8=1`. Export the file before any command with
-`set -a; . ./.env; set +a`; on a UTF-8 system the setting changes nothing.
+sets `PYTHONUTF8=1`. `analysis/run_stage.py` passes it through; for a direct
+`jupyter execute` call, export the file first with `set -a; . ./.env; set +a`.
 
 ## 1. Prepare the local databases
 
@@ -43,8 +56,9 @@ Here `snapshot` stands for
 
 ## 3. Stages
 
-Run the folders in numeric order. Inside a folder, run the scripts first (they
-fill `data/tables/` and `data/<stage>/`), then the notebooks in name order.
+Run the folders in numeric order with `analysis/run_stage.py`. Inside a folder,
+`run.py` runs the scripts first (they fill `data/tables/` and `data/<stage>/`),
+then the runner executes the notebooks in name order.
 
 ### 01_descriptive_analytics
 
@@ -60,12 +74,12 @@ Notebooks in name order: `00_overview`, `01_counts`, `01_publication`,
 `10_temporal_analysis`, `11_scientific_activity`, `12_relationships`,
 `13_department_topics`.
 
-Diagnostics: `validate_implements.py` (console only), `inventory.py` (needs
-`data/tables/forks_by_repo.json` from stage 03). `01_audit.py` runs after stages
-03 and 07: it reads `data/03_reuse_methods/forks_classified.json`, `panel.json`
-and `data/07_prediction/analytics_dataset.csv`, and writes
-`data/01_descriptive_analytics/pipeline-audit.json`, which the stage 08 report
-scripts and the final notebook read.
+Additional console checks: `validate_implements.py`, `inventory.py` (needs
+`data/tables/forks_by_repo.json` from stage 03) and `pipeline_audit.py`. The
+audit runs after stages 03 and 07: it reads `data/03_reuse_methods/forks_classified.json`,
+`panel.json` and `data/07_prediction/analytics_dataset.csv`, and writes
+`data/01_descriptive_analytics/pipeline-audit.json` for the older stage 08 report
+generators.
 
 ### 02_graph_analytics
 
@@ -95,10 +109,10 @@ Run `00_overview` through `06_snapshots` in numeric order. See
 8. `history.py` (GitHub) writes `data/03_reuse_methods/star_history.json` and
    `data/03_reuse_methods/star_history_daily.csv`. The fork source retains each
    fork ID and creation date in `data/tables/forks_by_repo.json`.
-9. `imports_deps/01_pypi_names.py` (PyPI) writes `data/03_reuse_methods/pypi_names.json`.
-10. `imports_deps/02_downstream.py` (GitHub) writes
+9. `imports_deps/pypi_names.py` (PyPI) writes `data/03_reuse_methods/pypi_names.json`.
+10. `imports_deps/downstream.py` (GitHub) writes
     `data/03_reuse_methods/code_downstream.jsonl`.
-11. `fedot/01_family.py` and `fedot/02_dependents.py` write the
+11. `fedot/family.py` and `fedot/dependents.py` write the
     `data/03_reuse_methods/fedot_*.json` files.
 12. `eda_reuse.ipynb` runs last.
 
@@ -136,17 +150,20 @@ No notebooks. `sensitivity.py` writes `sensitivity.csv`,
 
 ### 08_research_paper
 
+`run.py` runs `research_tables.py` and the runner then executes `current_results.ipynb`
+and `pauk_scientific_answers.ipynb` in name order.
+
+The older report generators run on demand in this order:
+
 1. `issue.py` writes `data/08_research_paper/issue_pauk.md`.
-2. `report/01_tables.py` writes `summary.json`, `forks.csv`, `report_tables.md`.
-3. `report/02_checks.py`, `report/03_variants.py`, `report/04_final.py`,
-   `report/05_examples.py` (console only), `report/06_appendix.py` writes
-   `appendix.md`.
-4. `report/07_interim.py` writes `report_interim.md` and figures.
-5. `report/08_structured.py` imports `reuse_matrix.compute` and writes
-   `report_interim.md` (overwrites `07`) and `report_questions.md`.
-6. `report/10_notebook.py` builds and executes
+2. `report/tables.py` writes `summary.json`, `forks.csv`, `report_tables.md`.
+3. `report/checks.py`, `report/variants.py`, `report/final.py`,
+   `report/examples.py` (console only), `report/appendix.py` writes `appendix.md`.
+4. `report/interim.py` writes `report_interim.md` and figures.
+5. `report/structured.py` imports `reuse_matrix.compute` and writes
+   `report_interim.md` (overwrites `interim.py`) and `report_questions.md`.
+6. `report/notebook.py` builds and executes
    `analysis/08_research_paper/pauk_scientific_answers.ipynb`. There is no `09`.
-7. `pauk_scientific_answers.ipynb` runs last.
 
 ## Cross-stage artifacts
 
@@ -168,23 +185,21 @@ historical graph state.
 After the updated stages 01 and 02 and the local stage 03 acquisition, use:
 
 ```bash
-uv run python export_data.py --source neo4j --stage 05_social_analytics
-uv run python analysis/run_after_graph.py --observed-through YYYY-MM-DD
+uv run python analysis/run_stage.py 03 04 05 06 07 08 --observed-through YYYY-MM-DD
 ```
 
 Replace the date with the latest day jointly covered by the local GitHub lists
-and comparisons, based on acquisition records. Stage 05 needs the local
-`05_social_analytics` query export. The runner issues no GitHub/OpenAlex requests.
-It recalculates stages 03, 04, 06, 07 and 05, then joins the active graph capture
-in stage 08.
+and comparisons, based on acquisition records. Stage 05 runs the
+`05_social_analytics` query export before `contact_analysis.py`. The command
+issues no GitHub/OpenAlex requests. It recalculates stages 03, 04, 05, 06, 07
+and 08, including their notebooks.
 
-The runner builds a reproducible benchmark annotation sample. Complete
+The run builds a reproducible benchmark annotation sample. Complete
 `data/04_reuse_comparison/benchmark_labels.csv` according to
-`docs/research/experiment.md`. Then run the runner with `--evaluate-labels` to
-include benchmark metrics. The script retains the annotation file on repeated runs.
+`docs/research/experiment.md`. Then add `--evaluate-labels` to include benchmark
+metrics. The script retains the annotation file on repeated runs.
 
-Run `analysis/07_prediction/temporal_validation.ipynb` and
-`analysis/08_research_paper/current_results.ipynb` after the calculations.
-Use these tables and figures for the research presentation, rather than earlier
-stored results. See `docs/research/related-work.md` and
-`docs/research/presentation-outline.md`.
+Use the tables and figures from `analysis/07_prediction/temporal_validation.ipynb`
+and `analysis/08_research_paper/current_results.ipynb` for the research
+presentation, rather than earlier stored results. See
+`docs/research/related-work.md` and `docs/research/presentation-outline.md`.

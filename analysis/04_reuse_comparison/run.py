@@ -1,5 +1,5 @@
 """Run the research stage in dependency order."""
-import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -9,12 +9,10 @@ from stage_runner import run  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--evaluate-labels", action="store_true")
-    options = parser.parse_args()
+    evaluate = os.environ.get("PAUK_EVALUATE_LABELS") == "1"
     run(HERE / "split.py")
     run(HERE / "reuse_matrix.py")
-    run(HERE / "benchmark.py", *(["--evaluate"] if options.evaluate_labels else []))
+    run(HERE / "benchmark.py", *(["--evaluate"] if evaluate else []))
 
 
 if __name__ == "__main__":
