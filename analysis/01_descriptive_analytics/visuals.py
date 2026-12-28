@@ -53,7 +53,8 @@ def load(name):
         mapping = owners.groupby("repo_id").flag.agg(classification)
         df["is_itmo"] = df.repo_id.map(mapping).astype("boolean")
         df["Группа владельца"] = df.is_itmo.map(
-            {True: "Владелец связан с ИТМО", False: "Владелец: Person.is_itmo=False"}
+            {True: "ИТМО (владелец из каталога или Person.is_itmo=True)",
+             False: "Не ИТМО (Person.is_itmo=False)"}
         ).fillna("Принадлежность не определена")
     return df
 
@@ -83,16 +84,17 @@ def integer_ticks(ax, axis="y", year=False):
 
 def groups(df):
     if "Группа владельца" in df:
-        labels = ("Владелец связан с ИТМО", "Владелец: Person.is_itmo=False", "Принадлежность не определена")
+        labels = ("ИТМО (владелец из каталога или Person.is_itmo=True)",
+                  "Не ИТМО (Person.is_itmo=False)", "Принадлежность не определена")
         return [("Вся выборка", df)] + [(label, df[df["Группа владельца"] == label]) for label in labels]
     if "is_itmo" not in df:
         return [("Вся выборка", df)]
     if "authors_count" in df and "year" in df:
-        labels = ("Есть автор ИТМО", "Автор ИТМО в графе не найден")
+        labels = ("Есть автор ИТМО (is_itmo=True)", "Автор ИТМО в графе не найден")
     elif "itmo_people_count" in df:
-        labels = ("Есть участник ИТМО", "Участник ИТМО в графе не найден")
+        labels = ("Есть участник ИТМО (is_itmo=True)", "Нет участников ИТМО (is_itmo=False)")
     else:
-        labels = ("ИТМО", "is_itmo = False")
+        labels = ("ИТМО (is_itmo=True)", "Не ИТМО (is_itmo=False)")
     result = [("Вся выборка", df), (labels[0], df[df.is_itmo.eq(True)]), (labels[1], df[df.is_itmo.eq(False)])]
     unknown = df[df.is_itmo.isna()]
     result.append(("Принадлежность не определена", unknown))
@@ -205,37 +207,37 @@ def six_hist(df, column, title, *, bins=None, size=None, year=None, unit="объ
     year = column in ("year", "created_year") if year is None else year
     if percentile is not None and not 0 < percentile < 1:
         raise ValueError("percentile must be between 0 and 1")
-    cutoff = float(v.quantile(percentile)) if percentile is not None and len(v) else None
-    if cutoff is not None and (cutoff >= v.max() or v[v <= cutoff].nunique() < 2):
-        cutoff = None
+    if percentile is None:
+        trimmed = trimmed_view(v, year=year)
+        cutoff, quantile = trimmed if trimmed else (None, None)
+        cutoff_label = f"P{quantile[1:]}" if quantile else None
+    else:
+        cutoff = float(v.quantile(percentile)) if len(v) else None
+        if cutoff is not None and (cutoff >= v.max() or v[v <= cutoff].nunique() < 2):
+            cutoff = None
+        cutoff_label = f"P{percentile * 100:g}"
     parts = groups(df)
-    batches = [parts] if cutoff is None else [parts[i:i + 2] for i in range(0, len(parts), 2)]
-    for batch in batches:
-        ncols = 2
-        nrows = int(np.ceil(len(batch) / ncols)) if cutoff is None else len(batch)
-        fig, axes = plt.subplots(nrows, ncols, figsize=(10.5, 2.85 * nrows + .25),
+    for i, (name, part) in enumerate(parts):
+        values = pd.to_numeric(part[column], errors="coerce").dropna()
+        views = [("Полный диапазон", values, v)]
+        if cutoff is not None:
+            shown = values[values <= cutoff]
+            views.append((f"До {cutoff_label}: {cutoff:g}", shown, shown))
+        fig, axes = plt.subplots(1, len(views), figsize=(5.6 * len(views), 3.6),
                                  squeeze=False, layout="constrained")
-        for i, (name, part) in enumerate(batch):
-            values = pd.to_numeric(part[column], errors="coerce").dropna()
-            views = [("Полный диапазон", values, v)]
-            if cutoff is not None:
-                views.append((f"До P{percentile * 100:g}: {cutoff:g}", values[values <= cutoff], v[v <= cutoff]))
-            for j, (label, shown, reference) in enumerate(views):
-                ax = axes[i, j] if cutoff is not None else axes[i // ncols, i % ncols]
-                if shown.empty:
-                    _empty(ax, f"{name}\n{label}: нет данных")
-                    continue
-                color = COLORS[next(k for k, (group_name, _) in enumerate(parts) if group_name == name)]
-                _distribution(ax, shown, color, year=year, reference=reference)
-                ax.set_title(
-                    f"{name} | {label}\nПоказано: {fmt(len(shown))}; за пределами: {fmt(len(values) - len(shown))}",
-                    fontsize=10, pad=8,
-                )
-                ax.set_ylabel(f"Число {unit}")
-                ax.set_xlabel(xlabel or column)
-        if cutoff is None and len(batch) % 2:
-            axes[-1, -1].set_axis_off()
-        fig.suptitle(title, fontsize=14, weight="medium")
+        for ax, (label, shown, reference) in zip(axes[0], views, strict=True):
+            if shown.empty:
+                _empty(ax, f"{label}: нет данных")
+                continue
+            _distribution(ax, shown, COLORS[i % len(COLORS)], year=year, reference=reference)
+            ax.set_title(
+                f"{label}\nПоказано: {fmt(len(shown))}; за пределами: {fmt(len(values) - len(shown))}",
+                fontsize=10, pad=8,
+            )
+            ax.set_ylabel(f"Число {unit}")
+            ax.set_xlabel(xlabel or column)
+        caption = f"\nСлева: полный диапазон; справа: отсечение до {cutoff_label} ({cutoff:g})" if cutoff is not None else ""
+        fig.suptitle(f"{title} | {name}" + caption, fontsize=13, weight="medium")
         show_figures()
         plt.close(fig)
 
@@ -349,5 +351,36 @@ def coverage(df, columns, title):
             fontsize=9,
         )
     ax.grid(axis="y", visible=False)
+    show_figures()
+    plt.close(fig)
+
+
+def grouped_coverage(parts, features, title):
+    """Compare field fill rates across selection groups with grouped columns."""
+    sizes = dict(parts)
+    rows = [
+        {"Группа": name, "Поле": field, "Доля, %": 100 * part[field].notna().mean() if len(part) else 0.0}
+        for name, part in parts
+        for field in features
+        if field in part
+    ]
+    piv = pd.DataFrame(rows).pivot(index="Поле", columns="Группа", values="Доля, %").reindex(features)
+    fig, ax = plt.subplots(figsize=(11, max(4.2, 0.5 * len(features) + 1.6)), layout="constrained")
+    n = len(piv.columns)
+    width = 0.8 / max(1, n)
+    x = np.arange(len(piv))
+    for i, name in enumerate(piv.columns):
+        bars = ax.bar(
+            x + (i - (n - 1) / 2) * width, piv[name].to_numpy(), width,
+            color=COLORS[i % len(COLORS)], label=f"{name} (n = {fmt(len(sizes[name]))})",
+        )
+        ax.bar_label(bars, fmt="%.0f%%", padding=2, fontsize=8)
+    ax.set_xticks(x, piv.index, rotation=20, ha="right")
+    ax.set_ylim(0, 120)
+    ax.set_yticks(np.arange(0, 101, 20))
+    ax.set_ylabel("Заполненность, %")
+    ax.set_title(title, fontsize=13)
+    ax.grid(axis="x", visible=False)
+    fig.legend(loc="outside lower center", ncol=n, frameon=False, fontsize=9)
     show_figures()
     plt.close(fig)

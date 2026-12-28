@@ -43,7 +43,7 @@ def histogram(ax, values, color=BLUE, *, bins=8, year=False, reference=None):
     domain = domain[np.isfinite(domain)]
     integers = np.all(domain == np.round(domain))
     low, high = domain.min(), domain.max()
-    if integers and (high - low < bins or year):
+    if integers and (high - low <= max(bins, 40) or year):
         x, counts = np.unique(v, return_counts=True)
         bars = ax.bar(x, counts, width=.8, color=color)
         ticks = np.unique(domain)

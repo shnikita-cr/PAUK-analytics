@@ -119,7 +119,7 @@ def concentration(frame, field, title):
             row[f"Верхние {proportion * 100:g}%, доля суммы, %"] = (
                 round(100 * s[-k:].sum() / total, 2) if total else np.nan
             )
-        row["Джини"] = (
+        row["Gini"] = (
             round(float((2 * np.dot(np.arange(1, len(s) + 1), s) / total - len(s) - 1) / len(s)), 3)
             if total
             else np.nan
@@ -131,7 +131,7 @@ def concentration(frame, field, title):
                 np.r_[0, np.cumsum(s)] / total * 100,
                 lw=2,
                 color=COLORS[i],
-                label=f"{name} (n={len(s)}; Джини={row['Джини']:.3f})",
+                label=f"{name} (n={len(s)}; Gini={row['Gini']:.3f})",
             )
     ax.set(
         xlabel="Доля объектов, % (от меньшего значения к большему)",

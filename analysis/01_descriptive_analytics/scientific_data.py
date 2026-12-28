@@ -7,9 +7,9 @@ from config import NEO4J, stage_data
 from neo4j_client import snapshot_directory  # noqa: E402
 
 REPOSITORY_RULE = (
-    "ИТМО: организация владельца входит в каталог ИТМО или логин владельца "
-    "однозначно сопоставлен с Person.is_itmo=True. Отдельно: владелец с Person.is_itmo=False "
-    "и неопределённая принадлежность. Источники: OwnerLinks, Person.github, itmo_github_orgs.json."
+    "ИТМО: владелец из каталога analysis/itmo_github_orgs.json или однозначно сопоставлен "
+    "с Person.is_itmo=True через OwnerLinks.owner_login и Person.github. Отдельно: "
+    "Не ИТМО (Person.is_itmo=False) и Принадлежность не определена. Подробности: docs/itmo-grouping.md."
 )
 PERSON_RULE = "Группы по Person.is_itmo: True, False и отсутствие значения."
 
