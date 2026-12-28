@@ -56,9 +56,10 @@ def historical_rows(data, through):
             derivatives[record["repo_id"]].append(int(record["first_own_commit"][:4]))
 
     def creation_date(rid, repo):
+        # The graph node stores import time; dated captures hold the real creation date.
         path = STAGE / "repository_events" / digest(rid) / "repository.json"
         meta = (read_json(path).get("fields") or {}) if path.exists() else {}
-        return repo.get("created_at") or lists.get(rid, {}).get("created_at") or meta.get("created_at")
+        return meta.get("created_at") or lists.get(rid, {}).get("created_at") or repo.get("created_at")
 
     created_dates = {rid: creation_date(rid, repo) for rid, repo in repos.items()}
     born_years = [int(created[:4])

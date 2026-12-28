@@ -94,13 +94,13 @@ def build(data, teams, at):
         listing = forks.get(rid, {})
         years = [int(pubs[p]["year"]) for p in links[rid] if p in pubs and pubs[p].get("year")]
         title = " ".join(str(pubs[p].get("title") or "") for p in sorted(links[rid]) if p in pubs).strip()
-        created = repo.get("created_at") or listing.get("created_at")
         labels = signals[rid][0]
         commit_capture = captures.get((rid, "commit"), {})
         metadata_path = STAGE / "repository_events" / digest(rid) / "repository.json"
         metadata = read_json(metadata_path) if manifest.exists() and metadata_path.exists() else {}
         fields = metadata.get("fields") or {}
-        created = created or fields.get("created_at")
+        # The graph node stores import time; dated captures hold the real creation date.
+        created = fields.get("created_at") or listing.get("created_at") or repo.get("created_at")
         age = (at - date.fromisoformat(created[:10])).days if created else None
         name = name_key(repo.get("url") or f"{meta.get('owner', '')}/{meta.get('name', '')}")
         description = (fields.get("description") or mongo.get(rid, {}).get("description")
