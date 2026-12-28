@@ -7,9 +7,13 @@ from config import NEO4J, stage_data
 from neo4j_client import snapshot_directory  # noqa: E402
 
 REPOSITORY_RULE = (
-    "ИТМО: владелец из каталога analysis/itmo_github_orgs.json или однозначно сопоставлен "
-    "с Person.is_itmo=True через OwnerLinks.owner_login и Person.github. Отдельно: "
-    "Не ИТМО (Person.is_itmo=False) и Принадлежность не определена. Подробности: docs/itmo-grouping.md."
+    "Связь владельца с ИТМО считается найденной, если сработал хотя бы один признак: логин владельца "
+    "есть в каталоге analysis/itmo_github_orgs.json, владелец сопоставлен с Person.github при "
+    "Person.is_itmo=True, ИТМО упомянут в логине владельца или в полях company, location, name его "
+    "профиля GitHub. Остальные репозитории отнесены к группе без найденной связи, в неё же попадают "
+    "владельцы с неизвестной принадлежностью. Сравнение описывает выборку, а не различие между ИТМО "
+    "и всеми внешними репозиториями. Узкое правило и причины неопределённости остаются в полях "
+    "«Аудит владельца» и «Причина». Подробности: docs/itmo-grouping.md."
 )
 PERSON_RULE = "Группы по Person.is_itmo: True, False и отсутствие значения."
 
@@ -190,8 +194,16 @@ def save_scientific_tables():
         temporary.replace(destination)
 
 
+OWNERSHIP_COLUMNS = ("is_itmo", "Группа владельца", "Аудит владельца", "Причина", "Признаки владельца")
+
+
 def scientific_tables():
-    return tuple(pd.read_parquet(results_directory() / f"{name}.parquet") for name in TABLE_NAMES)
+    frames = tuple(pd.read_parquet(results_directory() / f"{name}.parquet") for name in TABLE_NAMES)
+    repo = frames[0]
+    current = load("RepositoryMatrix").set_index("repo_id")
+    for column in OWNERSHIP_COLUMNS:
+        repo[column] = repo.repo_id.map(current[column])
+    return frames
 
 
 def endpoint_coverage():

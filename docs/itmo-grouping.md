@@ -71,32 +71,41 @@ both `Department.is_itmo` and `itmo_people_count` from the same `BELONGS_TO`
 count, so in the current capture the 63 departments with `is_itmo=False` also
 have `itmo_people_count=0` and `people_count=0`.
 
-## Repositories: `OWNED_BY` plus the organization catalog
+## Repositories: `OWNED_BY`, the catalog and the owner profile
 
 The `OWNED_BY` relationship goes from `Repository` to a GitHub account. The
 query `queries/01_descriptive_analytics/joins/Owners.cypher` exports it to
 `data/tables/OwnerLinks.parquet` with `repo_id`, `owner_login` and `owner_type`
 (`user` or `organization`). `visuals.py::load` joins that table with
-`Person.github` and the catalog at `analysis/itmo_github_orgs.json`.
+`Person.github`, the catalog at `analysis/itmo_github_orgs.json` and the
+collected GitHub profile of the owner.
 
-For one owner link:
+The descriptive groups compare repositories by an observed owner link to ITMO.
+A repository joins `ИТМО (связь владельца найдена)` when any owner link fires at
+least one of four signals:
 
-- `owner_type = "user"`: match `owner_login` against stripped, lower-cased
-  `Person.github`. Take `Person.is_itmo` when all matching Person nodes agree;
-  conflicting values leave the link undefined.
-- `owner_type = "organization"`: ignore `Person.github`. The login counts as
-  ITMO when it appears in `organizations[].login` of
-  `analysis/itmo_github_orgs.json` (case-insensitive comparison).
-- Other organization logins stay undefined, so an organization outside the
-  catalog is not labelled non-ITMO.
+- the login matches `Person.github` of a person with `Person.is_itmo=True`;
+- the login appears in `organizations[].login` of
+  `analysis/itmo_github_orgs.json`;
+- the login contains `itmo`;
+- the owner profile has `itmo` in `company`, `location` or `name`.
 
-A repository receives a group when all its owner links agree. One ITMO link and
-one non-ITMO link on the same repository leave the group undefined. The three
-groups are:
+Every other repository joins `Не отмечены как ИТМО`. That group also holds
+owners the graph never assessed, so its label marks an absent link and says
+nothing about the owner being external. The comparison describes the corpus and
+does not estimate the difference between ITMO and all external repositories.
 
-- `ИТМО (владелец из каталога или Person.is_itmo=True)`
-- `Не ИТМО (Person.is_itmo=False)`
-- `Принадлежность не определена`
+The load keeps the narrow rule and the reason for an absent group in separate
+columns, so the coverage table can be audited without rerunning the analysis:
+
+- `is_itmo` and `Аудит владельца`: the narrow rule. A user link takes
+  `Person.is_itmo` when all matching Person nodes agree; an organization link
+  counts as ITMO only through the catalog; any other link stays undefined. The
+  three values are `ИТМО (владелец из каталога или Person.is_itmo=True)`,
+  `Не ИТМО (Person.is_itmo=False)` and `Принадлежность не определена`.
+- `Признаки владельца`: the signals that fired, or `нет`.
+- `Причина`: `организация вне каталога`, `пользователь не оценён` or
+  `нет строки владения` for a repository without an `OWNED_BY` row.
 
 `analysis/itmo_github_orgs.json` is tracked in git. It lists nine laboratory and
 organization logins whose GitHub profile does not state ITMO affiliation on its

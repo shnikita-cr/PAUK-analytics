@@ -34,12 +34,20 @@ def load(name):
             df[col] = df[col].astype("boolean")
     if name == "RepositoryMatrix":
         import json
+        import re
 
         catalog = json.loads((ROOT / "analysis" / "itmo_github_orgs.json").read_text())
         orgs = {entry["login"].lower() for entry in catalog["organizations"]}
         people = pd.read_parquet(DATA / table_filename("Person"))[["github", "is_itmo"]].dropna()
         people["github"] = people.github.str.strip().str.lower()
         people = people.groupby("github").is_itmo.agg(lambda x: x.iloc[0] if x.nunique() == 1 else pd.NA)
+        profiles = {}
+        for line in (DATA / "graph_profiles.jsonl").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                record = json.loads(line)
+                profiles[(record.get("login") or "").casefold()] = record
+        itmo_text = re.compile(r"(?<!\w)itmo(?!\w)", re.IGNORECASE)
+
         owners = pd.read_parquet(DATA / table_filename("OwnerLinks")).dropna(subset=["owner_login"])
         owners["login"] = owners.owner_login.str.strip().str.lower()
         owners["flag"] = owners.login.map(people).astype("boolean")
@@ -50,12 +58,43 @@ def load(name):
             flags = flags.dropna().unique()
             return flags[0] if len(flags) == 1 else pd.NA
 
-        mapping = owners.groupby("repo_id").flag.agg(classification)
+        def owner_signals(row):
+            found = []
+            if row.login in orgs:
+                found.append("каталог организаций")
+            if "itmo" in row.login:
+                found.append("ИТМО в логине")
+            profile = profiles.get(row.login) or {}
+            text = " ".join(str(profile.get(key) or "") for key in ("company", "location", "name"))
+            if itmo_text.search(text):
+                found.append("ИТМО в профиле")
+            if pd.notna(row.flag) and row.flag:
+                found.append("Person.is_itmo=True")
+            return found
+
+        owners["signals"] = owners.apply(owner_signals, axis=1)
+        owners["linked"] = owners.signals.map(bool)
+        owners["cause"] = ""
+        owners.loc[owners.owner_type.eq("organization") & ~owners.login.isin(orgs), "cause"] = "организация вне каталога"
+        owners.loc[owners.owner_type.eq("user") & owners.flag.isna(), "cause"] = "пользователь не оценён"
+
+        grouped = owners.groupby("repo_id")
+        mapping = grouped.flag.agg(classification)
         df["is_itmo"] = df.repo_id.map(mapping).astype("boolean")
-        df["Группа владельца"] = df.is_itmo.map(
+        df["Аудит владельца"] = df.is_itmo.map(
             {True: "ИТМО (владелец из каталога или Person.is_itmo=True)",
              False: "Не ИТМО (Person.is_itmo=False)"}
         ).fillna("Принадлежность не определена")
+        df["Причина"] = df.repo_id.map(
+            grouped.cause.agg(lambda values: next((value for value in values if value), ""))
+        ).fillna("нет строки владения")
+        df["Признаки владельца"] = df.repo_id.map(
+            grouped.signals.agg(lambda parts: ", ".join(sorted({s for part in parts for s in part})) or "нет")
+        ).fillna("нет")
+        linked = df.repo_id.map(grouped.linked.any()).fillna(False)
+        df["Группа владельца"] = linked.map(
+            {True: "ИТМО (связь владельца найдена)", False: "Не отмечены как ИТМО"}
+        )
     return df
 
 
@@ -84,8 +123,7 @@ def integer_ticks(ax, axis="y", year=False):
 
 def groups(df):
     if "Группа владельца" in df:
-        labels = ("ИТМО (владелец из каталога или Person.is_itmo=True)",
-                  "Не ИТМО (Person.is_itmo=False)", "Принадлежность не определена")
+        labels = ("ИТМО (связь владельца найдена)", "Не отмечены как ИТМО")
         return [("Вся выборка", df)] + [(label, df[df["Группа владельца"] == label]) for label in labels]
     if "is_itmo" not in df:
         return [("Вся выборка", df)]
