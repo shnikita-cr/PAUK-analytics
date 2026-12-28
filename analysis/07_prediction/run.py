@@ -14,8 +14,9 @@ def main() -> None:
     if raw is None:
         raise SystemExit("Set PAUK_OBSERVED_THROUGH or pass --observed-through to analysis/run_stage.py")
     observed_through = date.fromisoformat(raw).isoformat()
-    run(HERE / "dataset.py")
-    run(HERE / "temporal.py", "--observed-through", observed_through)
+    run(HERE / "feature_matrix.py")
+    run(HERE / "model_evaluation.py")
+    run(HERE / "temporal_multitarget.py", "--observed-through", observed_through)
 
 
 if __name__ == "__main__":

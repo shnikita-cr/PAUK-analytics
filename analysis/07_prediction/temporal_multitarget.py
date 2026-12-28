@@ -1,0 +1,120 @@
+"""Evaluate dated outcomes with expanding windows and snapshot outcomes with stratified folds."""
+import argparse
+import json
+from collections import defaultdict
+from datetime import date
+from itertools import combinations
+
+import pandas as pd
+
+from feature_matrix import OUT
+from matrix_sources import STAGE, read_json, read_lines, signal_records, sources
+
+TEMPORAL_GROUPS = {
+    "scientometrics": ["publication_count", "publication_year_span"],
+    "github": ["age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
+    "graph": ["historical_author_degree"],
+    "people": ["author_count"],
+    "text": ["title_words", "title_text"],
+}
+
+
+def historical_rows(data, through):
+    """Use publication years and dated events only. Missing coverage remains missing."""
+    signals = signal_records(data)
+    pubs = {p["id"]: p for p in data["publications"]}
+    links, authors, neighbours = defaultdict(set), defaultdict(set), defaultdict(set)
+    for r in data["implements"]:
+        links[r["repo_id"]].add(r["publication_id"])
+    for r in data["authored"]:
+        authors[r["publication_id"]].add(r["person_id"])
+    pub_years = defaultdict(list)
+    for pid, pub in pubs.items():
+        if pub.get("year"):
+            pub_years[int(pub["year"])].append(pid)
+    repos = {r["id"]: r for r in data["repositories"]}
+    stars = {r["repo_id"]: r for r in data["stars"]}
+    lists = {r["repo_id"]: r for r in data["fork_lists"]}
+    manifest_path = STAGE / "repository_events" / "manifest.json"
+    manifest = read_json(manifest_path) if manifest_path.exists() else []
+    captures = {(r["repo_id"], r.get("kind")): r for r in manifest}
+    from cache import digest
+
+    dated = {}
+    for rid in repos:
+        for kind in ("fork", "commit", "star"):
+            cap = captures.get((rid, kind), {})
+            if cap.get("complete") and (cap.get("captured_at") or "")[:10] >= through.isoformat():
+                dated[rid, kind] = [int(r["created_at"][:4]) for r in
+                                     read_lines(STAGE / "repository_events" / digest(rid) / f"{kind}.jsonl")
+                                     if r.get("created_at")]
+    derivatives = defaultdict(list)
+    for record in data["classified"]:
+        if record.get("is_derivative") and record.get("first_own_commit"):
+            derivatives[record["repo_id"]].append(int(record["first_own_commit"][:4]))
+
+    for year in range(min(pub_years, default=through.year), through.year + 1):
+        for pid in pub_years[year]:
+            for a, b in combinations(sorted(authors[pid]), 2):
+                neighbours[a].add(b)
+                neighbours[b].add(a)
+        if date(year, 12, 31) >= through or date(year + 1, 12, 31) > through:
+            continue
+        for rid, repo in repos.items():
+            created = repo.get("created_at") or lists.get(rid, {}).get("created_at")
+            if not created or int(created[:4]) > year:
+                continue
+            _, events, coverage = signals[rid]
+            coverage = coverage.copy()
+            dates = {k: [int(v[:4]) for v in values] for k, values in events.items()}
+            for kind in ("fork", "commit", "star"):
+                if (rid, kind) in dated:
+                    dates[kind] = dated[rid, kind]
+                    coverage[kind] = True
+            star = stars.get(rid, {})
+            star_years = {int(k): v for k, v in star.get("stars_by_year", {}).items()}
+            star_ok = (star.get("status") == 200 and star.get("history_sum") == star.get("current_stars")
+                       and (star.get("captured_at") or "")[:10] >= f"{year}-12-31")
+            papers = [pubs[p] for p in links[rid] if p in pubs and pubs[p].get("year")
+                      and int(pubs[p]["year"]) <= year]
+            people = set().union(*(authors[p["id"]] for p in papers)) if papers else set()
+            years = [int(p["year"]) for p in papers]
+            title = " ".join(str(p.get("title") or "") for p in papers).strip()
+            row = {"repo_id": rid, "year": year, "age_years": year - int(created[:4]),
+                   "forks_to_year": sum(y <= year for y in dates.get("fork", [])) if coverage.get("fork") else None,
+                   "commits_to_year": sum(y <= year for y in dates.get("commit", [])) if coverage.get("commit") else None,
+                   "stars_to_year": sum(v for y, v in star_years.items() if y <= year) if star_ok else (sum(y <= year for y in dates["star"]) if coverage.get("star") else None),
+                   "publication_count": len(papers), "publication_year_span": max(years) - min(years) if years else None,
+                   "historical_author_degree": sum(len(neighbours[p]) for p in people) / len(people) if people else None,
+                   "author_count": len(people), "title_text": title, "title_words": len(title.split()) if title else None}
+            for kind in ("fork", "modified_fork", "owner_commit", "mention", "citation"):
+                # Citation coverage lacks successful empty queries. Publication year is a retrospective proxy.
+                row[f"target_{kind}"] = (int(year + 1 in dates.get(kind, []))
+                                         if coverage.get(kind) else None)
+            if coverage.get("modified_fork"):
+                first = derivatives[rid]
+                row["target_derivative_first_commit_proxy"] = int(year + 1 in first)
+            else:
+                row["target_derivative_first_commit_proxy"] = None
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--observed-through", required=True, type=date.fromisoformat)
+    args = parser.parse_args()
+    from model_evaluation import evaluate
+
+    frame = historical_rows(sources(), args.observed_through)
+    OUT.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(OUT / "temporal_dataset.csv", index=False)
+    metrics, predictions, coverage = evaluate(frame, TEMPORAL_GROUPS, temporal=True)
+    metrics.to_csv(OUT / "temporal_metrics.csv", index=False)
+    predictions.to_csv(OUT / "temporal_predictions.csv", index=False)
+    coverage.to_csv(OUT / "temporal_coverage.csv", index=False)
+    print(f"Temporal rows: {len(frame)}, evaluations: {len(metrics)}")
+
+
+if __name__ == "__main__":
+    main()
