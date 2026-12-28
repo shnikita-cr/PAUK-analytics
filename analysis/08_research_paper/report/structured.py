@@ -1,7 +1,7 @@
 """Build structured interim and question-mapped reports from local artifacts.
 
 Run:
-  uv run python analysis/08_research_paper/report/08_structured.py
+  uv run python analysis/08_research_paper/report/structured.py
 """
 from __future__ import annotations
 

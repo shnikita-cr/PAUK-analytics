@@ -3,7 +3,7 @@
 Writes `out/report_interim.md` and PNGs into `out/figures/`. Everything is read
 from the already built dataset, so a rerun after any pipeline stage updates the
 report automatically. The imports section stays empty until
-`02_downstream.py` has written `out/code_downstream.jsonl`.
+`downstream.py` has written `out/code_downstream.jsonl`.
 """
 
 from __future__ import annotations
@@ -254,7 +254,7 @@ def main() -> None:
         "# Промежуточные итоги: переиспользование научного ПО ИТМО",
         "",
         f"Граф: снимок сервера от {snapshot}. Данные GitHub собраны 2026-12-15 и 2026-12-16. "
-        "Все числа пересчитываются одной командой: `uv run python analysis/08_research_paper/report/07_interim.py`.",
+        "Все числа пересчитываются одной командой: `uv run python analysis/08_research_paper/report/interim.py`.",
         "",
         "## 1. Выборка",
         "",
@@ -361,7 +361,7 @@ def main() -> None:
         L += [f"| {r['full_name']} | {r['external']} |" for r in sorted(ds_rows, key=lambda x: -x["external"])[:12] if r["external"]]
         L += ["", "![импорты](figures/downstream.png)"]
     else:
-        L.append("Сбор ещё идёт: скрипт `imports_deps/02_downstream.py` пишет `out/code_downstream.jsonl`. "
+        L.append("Сбор ещё идёт: скрипт `imports_deps/downstream.py` пишет `out/code_downstream.jsonl`. "
                  "После этого раздел заполнится при пересборке отчёта.")
 
     L += [

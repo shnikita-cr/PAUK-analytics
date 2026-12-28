@@ -1,7 +1,7 @@
 """Build the full scientific answer notebook from local artifacts.
 
 Run:
-  uv run python analysis/08_research_paper/report/10_notebook.py
+  uv run python analysis/08_research_paper/report/notebook.py
 """
 from __future__ import annotations
 
@@ -2336,7 +2336,7 @@ CELLS = [
     4. Построить графовые сети и посчитать центральности, компоненты и сообщества.
     5. Повторить корреляции и проверить устойчивость на strict и broad выборках.
 
-    Воспроизводимость: блокнот читает только локальные файлы. Генератор находится в `analysis/08_research_paper/report/10_notebook.py`, команда запуска приведена в его заголовке.
+    Воспроизводимость: блокнот читает только локальные файлы. Генератор находится в `analysis/08_research_paper/report/notebook.py`, команда запуска приведена в его заголовке.
     """),
 ]
 

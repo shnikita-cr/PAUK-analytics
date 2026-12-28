@@ -55,7 +55,7 @@ def main() -> None:
     lines = [
         "# Приложение: списки этапов воронки\n",
         "Снимок 2026-12-12. Источник: `data/*.jsonl` (выгрузка `01_extract.py`), "
-        "`data/repo_ownership.json`, `out/selection.json`; сборка: `report/06_appendix.py`.\n",
+        "`data/repo_ownership.json`, `out/selection.json`; сборка: `report/appendix.py`.\n",
         "## Отбор корпуса (`IMPLEMENTS`)\n",
         "Репозитории, реализующие публикации ИТМО (`IMPLEMENTS`), и их отсев.\n",
         "| Этап | Репозиториев |",
