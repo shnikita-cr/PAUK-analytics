@@ -16,6 +16,15 @@ and figures are already present when the notebooks run. It loads `.env` into the
 child processes and forwards `--observed-through`, `--collect` and
 `--evaluate-labels` to the stage scripts that read them.
 
+| Flag | Effect |
+|---|---|
+| `--scripts-only` | Run `run.py` in each selected folder, skip notebooks |
+| `--notebooks-only` | Run notebooks in each selected folder, skip `run.py` |
+| both flags together | Run scripts and notebooks, same as no flags |
+| `--observed-through YYYY-MM-DD` | Observation cutoff for stages 03 and 07 |
+| `--collect` | Allow GitHub and OpenAlex acquisition in stage 03; default is offline |
+| `--evaluate-labels` | Include benchmark metrics in stage 04 |
+
 Notebook files are UTF-8. On Windows with a non-UTF-8 default code page, `jupyter
 execute` reads them in the system code page and fails on Cyrillic text, so `.env`
 sets `PYTHONUTF8=1`. `analysis/run_stage.py` passes it through; for a direct
@@ -37,6 +46,7 @@ notebooks read the newest capture and need no live connection.
 ```bash
 uv run python export_data.py --source neo4j
 uv run python export_data.py --source neo4j --stage 01_descriptive_analytics
+uv run python export_data.py --source neo4j --stage 02_graph_analytics
 ```
 
 - `--source neo4j` runs `queries/common/**` and writes `snapshot/exports/common/**`
@@ -83,10 +93,9 @@ generators.
 
 ### 02_graph_analytics
 
-Run the graph export and calculation before the numbered notebooks:
+Run the calculation on the exported capture before the numbered notebooks:
 
 ```bash
-uv run python export_data.py --source neo4j --stage 02_graph_analytics
 uv run python analysis/02_graph_analytics/run.py
 ```
 

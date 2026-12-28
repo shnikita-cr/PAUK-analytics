@@ -30,10 +30,14 @@ def resolve_stage(token: str, available: list[Path]) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stages", nargs="*", help="Stage numbers or folder paths; all stages by default")
+    parser.add_argument("--scripts-only", action="store_true", help="Run only run.py of each stage")
+    parser.add_argument("--notebooks-only", action="store_true", help="Run only notebooks of each stage")
     parser.add_argument("--observed-through", type=date.fromisoformat)
     parser.add_argument("--collect", action="store_true", help="Allow external API acquisition in stage 03")
     parser.add_argument("--evaluate-labels", action="store_true")
     args = parser.parse_args()
+    run_scripts = not args.notebooks_only or args.scripts_only
+    run_notebooks = not args.scripts_only or args.notebooks_only
 
     for key, value in dotenv_values(ROOT.parent / ".env").items():
         if value is not None:
@@ -48,11 +52,13 @@ def main() -> None:
     available = stage_folders()
     selected = [resolve_stage(token, available) for token in args.stages] if args.stages else available
     for folder in selected:
-        run(folder / "run.py")
-        for notebook in sorted(folder.glob("*.ipynb")):
-            print(f"Executing {notebook.relative_to(ROOT.parent)}", flush=True)
-            subprocess.run([sys.executable, "-m", "jupyter", "execute", str(notebook), "--inplace"],
-                           cwd=ROOT.parent, check=True)
+        if run_scripts:
+            run(folder / "run.py")
+        if run_notebooks:
+            for notebook in sorted(folder.glob("*.ipynb")):
+                print(f"Executing {notebook.relative_to(ROOT.parent)}", flush=True)
+                subprocess.run([sys.executable, "-m", "jupyter", "execute", str(notebook), "--inplace"],
+                               cwd=ROOT.parent, check=True)
 
 
 if __name__ == "__main__":
