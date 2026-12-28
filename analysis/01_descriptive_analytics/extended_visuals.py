@@ -108,7 +108,7 @@ def scatter_pairs(frame, x, y, xlabel, ylabel, percentile=0.95):
 def concentration(frame, field, title):
     rows = []
     fig, ax = plt.subplots(figsize=(8, 4.3), layout="constrained")
-    ax.plot([0, 100], [0, 100], ls="--", lw=1, color="#999999", label="Равномерное распределение")
+    ax.plot([0, 100], [0, 100], ls="--", lw=1, color="#333333", label="Равномерное распределение")
     for i, (name, part) in enumerate(groups(frame)):
         s = np.sort(pd.to_numeric(part[field], errors="coerce").dropna().to_numpy(dtype=float))
         assert (s >= 0).all()

@@ -5,8 +5,8 @@ import numpy as np
 from matplotlib.ticker import MaxNLocator
 
 INK = "#243447"
-BLUE = "#27749b"
-COLORS = (BLUE, "#087f75", "#c47732", "#738195")
+BLUE = "#0072B2"
+COLORS = (BLUE, "#D55E00", "#009E73", "#CC79A7")
 
 
 def apply_style():

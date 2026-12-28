@@ -324,7 +324,7 @@ def coverage(df, columns, title):
         rows.append((field, 100 * count / len(df) if len(df) else 0, count, required.get(field)))
     rows.sort(key=lambda item: (-item[1], item[0]))
     fig, ax = plt.subplots(figsize=(8.8, max(2.4, len(rows) * 0.34 + 1)), layout="constrained")
-    palette = {True: "#2784bd", False: "#b3d6eb", None: "#d4e6f2"}
+    palette = {True: COLORS[0], False: "#8ecae6", None: "#d6eaf8"}
     for i, (_field, share, count, required_flag) in enumerate(rows):
         ax.barh(i, share, 0.72, color=palette[required_flag])
         ax.text(share + 1, i, f"{share:.0f}% ({count}/{len(df)})", va="center", fontsize=9)
