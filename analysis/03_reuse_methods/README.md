@@ -5,10 +5,15 @@ It also collects dated GitHub records for the full graph when the runner uses
 `--collect`.
 
 The collector writes per-repository JSONL files and a capture manifest under
-`data/03_reuse_methods/repository_events/`. It covers forks, stars, default-branch
+`data/03_reuse_methods/repository_events/`. It covers forks, default-branch
 commits, pull requests, issues, releases and the recent activity feed. GitHub
-does not expose a complete historical event log through these endpoints.
-Deleted records, private activity and rewritten history can change the counts.
+restricts the stargazers listing to repository admins and collaborators since
+July 2026, so dated star counts come from the weekly stargazers history
+collected by `history.py`. GitHub does not expose a complete historical event
+log through these endpoints. Deleted records, private activity, rewritten
+history and the 300-event activity limit can change the counts. Issues over
+the page limit follow Link cursor pagination; comparison responses truncated
+at 300 files stay marked incomplete.
 
 The stage writes `github_event_quality.csv` with pagination status, missing
 dates and duplicate IDs. Fork comparisons use per-fork checkpoints. The

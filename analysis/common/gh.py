@@ -45,8 +45,8 @@ def _wait_for_quota(response: requests.Response) -> None:
         time.sleep(delay)
 
 
-def get(url: str, params: dict | None = None, attempts: int = 4) -> tuple[int, object]:
-    """GET with retries; returns (status, payload) and never raises on 404/403."""
+def request(url: str, params: dict | None = None, attempts: int = 4) -> requests.Response:
+    """GET with retries and keep response headers for Link pagination."""
     last: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
@@ -55,10 +55,6 @@ def get(url: str, params: dict | None = None, attempts: int = 4) -> tuple[int, o
             last = exc
             time.sleep(min(5 * attempt, 30))
             continue
-        if response.status_code in (200, 201):
-            return response.status_code, response.json()
-        if response.status_code in (404, 410, 451):
-            return response.status_code, None
         if response.status_code in (403, 429):
             _wait_for_quota(response)
             retry_after = response.headers.get("Retry-After")
@@ -69,12 +65,20 @@ def get(url: str, params: dict | None = None, attempts: int = 4) -> tuple[int, o
             time.sleep(min(10 * attempt, 60))
             last = ApiError(response.status_code, response.text[:200])
             continue
-        return response.status_code, None
+        return response
     if isinstance(last, ApiError):
         raise last
     if last is not None:
         raise ApiError(0, str(last))
-    return 0, None
+    raise ApiError(0, "request failed")
+
+
+def get(url: str, params: dict | None = None, attempts: int = 4) -> tuple[int, object]:
+    """GET with retries; returns (status, payload) and never raises on 404/403."""
+    response = request(url, params, attempts)
+    if response.status_code in (200, 201):
+        return response.status_code, response.json()
+    return response.status_code, None
 
 
 def cached(key: str, fetch):

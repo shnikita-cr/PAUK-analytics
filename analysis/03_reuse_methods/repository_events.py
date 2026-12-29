@@ -12,9 +12,10 @@ from repository_rows import unique_repositories  # noqa: E402
 import gh  # noqa: E402
 from config import TABLES, stage_data  # noqa: E402
 
+# GitHub restricts the stargazers listing to repository admins and
+# collaborators since July 2026; dated star counts come from history.py instead.
 ENDPOINTS = {
     "fork": ("forks", "application/vnd.github+json"),
-    "star": ("stargazers", "application/vnd.github.star+json"),
     "commit": ("commits", "application/vnd.github+json"),
     "pull_request": ("pulls", "application/vnd.github+json"),
     "issue": ("issues", "application/vnd.github+json"),
@@ -31,8 +32,6 @@ def event_record(kind, item):
                 "default_branch": item.get("default_branch"), "owner": (item.get("owner") or {}).get("login")}
     if kind == "activity":
         return {"id": item.get("id"), "type": item.get("type"), "created_at": item.get("created_at")}
-    if kind == "star":
-        return {"id": (item.get("user") or {}).get("id"), "created_at": item.get("starred_at")}
     if kind == "commit":
         commit = item.get("commit") or {}
         return {"id": item.get("sha"), "created_at": (commit.get("committer") or {}).get("date"),
@@ -43,22 +42,39 @@ def event_record(kind, item):
             if key in item}
 
 
+def next_link(header):
+    """Return the cursor URL of the next page from a GitHub Link header."""
+    for part in (header or "").split(","):
+        if 'rel="next"' in part:
+            return part.split(">", 1)[0].strip().lstrip("<")
+    return None
+
+
 def collect_endpoint(repo, kind, endpoint, accept, path):
     """Write pages incrementally and record whether pagination reached the end."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     meta_path = path.with_suffix(".json")
     meta_path.unlink(missing_ok=True)
-    count, page, status = 0, 1, None
+    count, page, status = 0, 0, None
     previous = gh.session.headers["Accept"]
     gh.session.headers["Accept"] = accept
+    url = f"{gh.API}/repos/{repo}/{endpoint}"
+    params = {"per_page": 100, "page": 1}
+    if kind in {"pull_request", "issue"}:
+        params["state"] = "all"
     try:
         with temp.open("w", encoding="utf-8") as stream:
             while True:
-                params = {"per_page": 100, "page": page}
-                if kind in {"pull_request", "issue"}:
-                    params["state"] = "all"
-                status, payload = gh.get(f"{gh.API}/repos/{repo}/{endpoint}", params=params)
+                page += 1
+                if kind == "issue":
+                    response = gh.request(url, params=params)
+                    status = response.status_code
+                    payload = response.json() if status == 200 else None
+                    follow = next_link(response.headers.get("Link"))
+                else:
+                    status, payload = gh.get(url, params=params)
+                    follow = None
                 if status != 200 or not isinstance(payload, list):
                     break
                 for item in payload:
@@ -66,9 +82,14 @@ def collect_endpoint(repo, kind, endpoint, accept, path):
                     if record is not None:
                         stream.write(json.dumps(record, ensure_ascii=False) + "\n")
                         count += 1
-                if len(payload) < 100:
-                    break
-                page += 1
+                if kind == "issue":
+                    if not follow:
+                        break
+                    url, params = follow, None
+                else:
+                    if len(payload) < 100:
+                        break
+                    params["page"] += 1
     finally:
         gh.session.headers["Accept"] = previous
     temp.replace(path)

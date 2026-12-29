@@ -13,6 +13,7 @@ from cache import digest, write_json  # noqa: E402
 from config import stage_data  # noqa: E402
 
 ROOT = stage_data("03_reuse_methods") / "repository_events"
+CHECKPOINT_VERSION = 2
 
 
 def classify_comparison(fork, pages):
@@ -27,7 +28,7 @@ def classify_comparison(fork, pages):
     own = sorted(d for d in dates if d and (d[:10] >= (fork.get("created_at") or "")[:10]))
     additions = sum(int(f.get("additions") or 0) for f in files
                     if f.get("status") in {"added", "modified"} and is_functional_file(f.get("filename") or ""))
-    complete = len(commits) == first.get("total_commits") and len(files) < 300 and len(dates) == len(own)
+    complete = len(commits) == first.get("total_commits") and len(files) < 300 and all(dates)
     modified = bool(first.get("ahead_by") and own)
     return {"complete": complete, "modified": modified, "derivative": modified and additions >= 20,
             "first_own_commit": own[0] if own else None, "functional_additions": additions}
@@ -76,13 +77,17 @@ def main():
             for fork in forks:
                 checkpoint = directory / "fork_comparisons" / f"{digest(str(fork['id']))}.json"
                 saved = json.loads(checkpoint.read_text(encoding="utf-8")) if checkpoint.exists() else {}
-                if (not args.refresh and saved.get("capture") == entry["captured_at"]
-                        and saved.get("result", {}).get("complete")):
-                    comparison = saved["result"]
+                result = saved.get("result", {})
+                reusable = (saved.get("capture") == entry["captured_at"] and
+                            (saved.get("version") == CHECKPOINT_VERSION
+                             or result.get("complete") or result.get("status") in (404, 422)))
+                if not args.refresh and reusable:
+                    comparison = result
                 else:
                     comparison = fetch_comparison(repo, fork, branch) if branch else {"complete": False}
                     checkpoint.parent.mkdir(parents=True, exist_ok=True)
-                    write_json(checkpoint, {"capture": entry["captured_at"], "result": comparison})
+                    write_json(checkpoint, {"capture": entry["captured_at"],
+                                            "version": CHECKPOINT_VERSION, "result": comparison})
                 rows.append({"fork_id": fork["id"], **comparison})
             result = {"repo_id": rid, "capture": entry["captured_at"], "forks": rows,
                       "complete": all(r["complete"] for r in rows)}
