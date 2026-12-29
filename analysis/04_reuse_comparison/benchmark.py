@@ -95,12 +95,16 @@ def sample(frame, size, seed):
 
 def refresh_labels(selected, path):
     """Keep annotations for matching IDs and rebuild the template for the current sample."""
-    columns = ["candidate_id", "source_repo", "target_type", "target", "label", "reference", "note"]
+    columns = ["candidate_id", "source_repo", "source_url", "target_type", "target",
+               "target_url", "label", "reference", "note"]
     labels = selected[["candidate_id", "source_repo", "target_type", "target"]].copy()
+    labels["source_url"] = "https://github.com/" + labels["source_repo"]
+    labels["target_url"] = [
+        f"https://github.com/{target}" if kind == "repository" else f"https://openalex.org/{target}"
+        for kind, target in zip(labels["target_type"], labels["target"], strict=True)
+    ]
     if path.exists():
         old = pd.read_csv(path, dtype=str, keep_default_na=False)
-        if old["candidate_id"].is_unique and set(old["candidate_id"]) == set(labels["candidate_id"]):
-            return old[columns]
         old = old.loc[old["candidate_id"].isin(set(labels["candidate_id"])),
                       ["candidate_id", "label", "reference", "note"]]
         old = old.drop_duplicates("candidate_id", keep="last")

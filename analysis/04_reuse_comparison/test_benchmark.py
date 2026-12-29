@@ -31,6 +31,7 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(labels.candidate_id.tolist(), ["a", "b"])
             self.assertEqual(labels.loc[labels.candidate_id == "a", "label"].iloc[0], "yes")
             self.assertEqual(labels.loc[labels.candidate_id == "b", "label"].iloc[0], "")
+            self.assertEqual(labels.target_url.tolist(), ["https://github.com/y/a", "https://openalex.org/W1"])
             self.assertEqual(pd.read_csv(path).candidate_id.tolist(), ["a", "b"])
 
     def test_stratified_weighted_metrics(self):
