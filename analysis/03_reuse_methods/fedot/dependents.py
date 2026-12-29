@@ -59,16 +59,18 @@ def fetch(url: str) -> str:
     raise RuntimeError(f"{url} answered HTTP {answer.status_code}")
 
 
-def _page_rows(html: str):
+def _page_rows(html: str) -> tuple[BeautifulSoup, list]:
     """The parsed page and its dependent rows, from the markup or the embedded payload."""
     soup = BeautifulSoup(html, "html.parser")
     rows = soup.select(ROW)
     if not rows:
         tag = soup.find("script", attrs={"data-target": "react-app.embeddedData"})
-        value = json.loads(tag.get_text()).get("payload", {}).get("dependencyGraphDependentsRoute", {}).get("value", "") if tag and tag.get_text() else ""
-        if value:
-            soup = BeautifulSoup(value, "html.parser")
-            rows = soup.select(ROW)
+        if tag:
+            payload = json.loads(tag.get_text()).get("payload", {})
+            value = payload.get("dependencyGraphDependentsRoute", {}).get("value", "")
+            if value:
+                soup = BeautifulSoup(value, "html.parser")
+                rows = soup.select(ROW)
     return soup, rows
 
 
