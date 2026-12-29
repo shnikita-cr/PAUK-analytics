@@ -1,19 +1,27 @@
-"""Where the named FEDOT-derived repositories sit on GitHub.
+"""Where the named FEDOT-derived repositories sit on GitHub, and who depends on FEDOT.
 
-The REST endpoint `/dependency-graph/dependents` is gone: on 2026-12-17 it
-answers 404 for `requests/requests` too, so the dependents part writes nothing
-anymore and the family check below stays the useful part. Imports of FEDOT are
-covered for the whole selection by `analysis/03_reuse_methods/imports_deps/downstream.py`.
+The REST endpoint `/dependency-graph/dependents` answers 404, for `requests/requests`
+as well, so GitHub serves the list of dependents only as the HTML page
+`https://github.com/<owner>/<repo>/network/dependents`. This script reads that page,
+follows its Next link to the end and writes the repositories it names into
+`fedot_dependents.json`. Imports of FEDOT across the whole selection stay covered by
+`analysis/03_reuse_methods/imports_deps/downstream.py`.
 """
 
 from __future__ import annotations
 
 import sys
+from datetime import date
 from pathlib import Path
+from urllib.parse import urljoin
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
 import base64
 import json
+import time
+
+import requests
+from bs4 import BeautifulSoup
 
 import gh  # noqa: E402
 from config import stage_data  # noqa: E402
@@ -31,6 +39,63 @@ TARGETS = [
     "ITMO-NSS-team/Fedot-TS-Benchmark",
 ]
 FILES = ("requirements.txt", "pyproject.toml", "setup.py", "setup.cfg", "environment.yml")
+
+WEB = "https://github.com"
+ROW = 'div[data-test-id="dg-repo-pkg-dependent"]'
+PAGINATION = 'div[data-test-selector="pagination"]'
+HEADERS = {"User-Agent": "pauk-analytics dependents reader"}
+PAUSE = 1.5
+
+
+def fetch(url: str) -> str:
+    """Read one page, waiting out a busy answer."""
+    for attempt in range(4):
+        answer = requests.get(url, headers=HEADERS, timeout=60)
+        if answer.status_code == 200:
+            return answer.text
+        if answer.status_code < 500 and answer.status_code != 429:
+            raise RuntimeError(f"{url} answered HTTP {answer.status_code}")
+        time.sleep(PAUSE * (attempt + 1))
+    raise RuntimeError(f"{url} answered HTTP {answer.status_code}")
+
+
+def _page_rows(html: str):
+    """The parsed page and its dependent rows, from the markup or the embedded payload."""
+    soup = BeautifulSoup(html, "html.parser")
+    rows = soup.select(ROW)
+    if not rows:
+        tag = soup.find("script", attrs={"data-target": "react-app.embeddedData"})
+        value = json.loads(tag.get_text()).get("payload", {}).get("dependencyGraphDependentsRoute", {}).get("value", "") if tag and tag.get_text() else ""
+        if value:
+            soup = BeautifulSoup(value, "html.parser")
+            rows = soup.select(ROW)
+    return soup, rows
+
+
+def page_dependents(url: str) -> list[str]:
+    """Repositories one dependents page names, following its Next link to the end."""
+    names: list[str] = []
+    while url:
+        soup, rows = _page_rows(fetch(url))
+        names += [a["href"].strip("/") for row in rows for a in row.select("a.text-bold")]
+        nxt = next((a for a in soup.select(f"{PAGINATION} a") if a.get_text(strip=True) == "Next"), None)
+        url = urljoin(WEB, nxt["href"]) if nxt else None
+        if url:
+            time.sleep(PAUSE)
+    return names
+
+
+def dependents(full_name: str) -> list[str]:
+    """Every repository that depends on a repository, over its packages too."""
+    base = f"{WEB}/{full_name}/network/dependents"
+    html = fetch(base)
+    if "Network Dependents" not in html:
+        raise RuntimeError(f"{full_name}: not the dependents page, access or markup changed")
+    soup, _ = _page_rows(html)
+    found = set(page_dependents(base))
+    for link in sorted({urljoin(WEB, a["href"]) for a in soup.select('a[href*="package_id="]')}):
+        found |= set(page_dependents(link))
+    return sorted(found)
 
 
 def main() -> None:
@@ -67,14 +132,19 @@ def main() -> None:
         report.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
-    status, dependents = gh.get(
-        f"{gh.API}/repos/aimclub/FEDOT/dependency-graph/dependents", params={"per_page": 100}
+    listed = {row["repo"]: dependents(row["repo"]) for row in report if row["exists"]}
+    for full_name, names in listed.items():
+        print(f"{full_name}: {len(names)} dependents", flush=True)
+    (OUT / "fedot_dependents.json").write_text(
+        json.dumps({
+            "fetched_on": date.today().isoformat(),
+            "route": f"{WEB}/<owner>/<repo>/network/dependents",
+            "total": {k: len(v) for k, v in listed.items()},
+            "dependents": listed,
+        }, ensure_ascii=False, indent=1),
+        encoding="utf-8",
     )
-    print(f"FEDOT dependents API: HTTP {status}")
-    if status == 200 and isinstance(dependents, dict):
-        print("  total:", dependents.get("total_count"), "sample:", [r.get("name") for r in dependents.get("repositories") or []][:10])
-        (stage_data("03_reuse_methods") / "fedot_dependents.json").write_text(json.dumps(dependents, ensure_ascii=False), encoding="utf-8")
-    (stage_data("03_reuse_methods") / "fedot_family_github.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    (OUT / "fedot_family_github.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
