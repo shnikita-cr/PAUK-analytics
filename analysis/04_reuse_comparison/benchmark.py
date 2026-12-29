@@ -93,6 +93,27 @@ def sample(frame, size, seed):
     return pd.concat(parts, ignore_index=True) if parts else frame.assign(sample_weight=1.0)
 
 
+def refresh_labels(selected, path):
+    """Keep annotations for matching IDs and rebuild the template for the current sample."""
+    columns = ["candidate_id", "source_repo", "target_type", "target", "label", "reference", "note"]
+    labels = selected[["candidate_id", "source_repo", "target_type", "target"]].copy()
+    if path.exists():
+        old = pd.read_csv(path, dtype=str, keep_default_na=False)
+        if old["candidate_id"].is_unique and set(old["candidate_id"]) == set(labels["candidate_id"]):
+            return old[columns]
+        old = old.loc[old["candidate_id"].isin(set(labels["candidate_id"])),
+                      ["candidate_id", "label", "reference", "note"]]
+        old = old.drop_duplicates("candidate_id", keep="last")
+        labels = labels.merge(old, on="candidate_id", how="left")
+    for column in ("label", "reference", "note"):
+        if column not in labels:
+            labels[column] = ""
+        labels[column] = labels[column].fillna("")
+    labels = labels[columns]
+    labels.to_csv(path, index=False)
+    return labels
+
+
 def evaluate(selected, labels):
     joined = selected.merge(labels, on="candidate_id", validate="one_to_one")
     if len(joined) != len(selected) or set(labels["candidate_id"]) != set(selected["candidate_id"]):
@@ -144,12 +165,7 @@ def main():
     labels_path = OUT / "benchmark_labels.csv"
     frame.to_csv(OUT / "benchmark_candidates.csv", index=False)
     selected.to_csv(OUT / "benchmark_sample.csv", index=False)
-    if not labels_path.exists():
-        labels = selected[["candidate_id", "source_repo", "target_type", "target"]].copy()
-        labels["label"] = ""
-        labels["reference"] = ""
-        labels["note"] = ""
-        labels.to_csv(labels_path, index=False)
+    labels = refresh_labels(selected, labels_path)
     metrics_path = OUT / "benchmark_metrics.csv"
     manifest_path = OUT / "benchmark_manifest.json"
     digest = hashlib.sha256(selected.to_csv(index=False).encode() + labels_path.read_bytes()).hexdigest()
@@ -157,7 +173,6 @@ def main():
     if previous.get("input_hash") != digest:
         metrics_path.unlink(missing_ok=True)
         manifest_path.unlink(missing_ok=True)
-    labels = pd.read_csv(labels_path, dtype=str, keep_default_na=False)
     valid = labels.label.isin(["yes", "no", "uncertain"])
     ids_match = labels.candidate_id.is_unique and set(labels.candidate_id) == set(selected.candidate_id)
     references = labels.loc[labels.label.isin(["yes", "no"]), "reference"].str.strip().ne("").all()
