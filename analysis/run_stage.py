@@ -11,7 +11,7 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "common"))
-from stage_runner import run  # noqa: E402
+from stage_runner import run, stage_code  # noqa: E402
 
 
 def stage_folders() -> list[Path]:
@@ -22,7 +22,7 @@ def stage_folders() -> list[Path]:
 def resolve_stage(token: str, available: list[Path]) -> Path:
     candidate = ROOT.parent / token
     for folder in available:
-        if token in (folder.name, folder.name[:2]) or candidate.resolve() == folder.resolve():
+        if token in (folder.name, stage_code(folder)) or candidate.resolve() == folder.resolve():
             return folder
     raise SystemExit(f"Unknown stage: {token}")
 
