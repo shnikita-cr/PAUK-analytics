@@ -30,7 +30,7 @@ def main():
         keys = ["basis", "target", "fold"]
         baseline = scores[scores.features.eq("baseline")][keys + ["model", "average_precision"]]
         baseline = baseline.rename(columns={"model": "baseline", "average_precision": "baseline_ap"})
-        model = scores[scores.features.eq("all")]
+        model = scores[scores.features.isin(["all", "ALL"])]
         comparison = model.merge(baseline, on=keys, validate="many_to_many")
         comparison["ap_delta"] = comparison.average_precision - comparison.baseline_ap
         comparison.to_csv(OUT / "paired_comparison.csv", index=False)

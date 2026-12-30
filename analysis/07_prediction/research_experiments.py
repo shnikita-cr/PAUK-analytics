@@ -20,25 +20,28 @@ GROUPS = {
     "S": ["publication_count", "publication_year_span"],
     "A": ["author_count"],
     "T": ["title_words", "title_text"],
-    "TOPIC": ["topic_profile", "topic_count", "topic_entropy", "topic_coverage"],
+    "TOPIC": ["topic_profile", "topic_count", "topic_entropy", "topic_ai_share", "topic_coverage"],
 }
-SETS = ("GH", "G", "S", "A", "T", "TOPIC", "S+G", "GH+G", "GH+S", "GH+S+G",
+SETS = ("GH", "G", "S", "A", "T", "TOPIC", "S+G", "G+A+S", "G+GH+A+S", "GH+G", "GH+S", "GH+S+G",
         "GH+S+TOPIC", "GH+S+TOPIC+G", "ALL", *(f"without_{g}" for g in GROUPS))
 MODELS = ("logistic", "random_forest", "gradient_boosting")
 
 
+TEXT_PARTS = {"TNUM": ["title_words"], "TFIDF": ["title_text"]}
+
+
 def fields_for(name):
-    groups = (list(GROUPS) if name == "ALL" else
+    groups = ([g for g in GROUPS if g != "CODE"] if name == "ALL" else
               [g for g in GROUPS if g != name.removeprefix("without_")] if name.startswith("without_")
               else name.split("+"))
-    return [field for group in groups for field in GROUPS[group]]
+    return [field for group in groups for field in (GROUPS | TEXT_PARTS)[group]]
 
 
 def topic_dicts(values):
     return [json.loads(value) if isinstance(value, str) and value else {} for value in values]
 
 
-def estimator(name, fields, *, text_size=200):
+def estimator(name, fields, *, text_size=200, logistic_c=1, text_weight=1):
     numeric = [f for f in fields if f not in ("title_text", "topic_profile")]
     transforms = []
     if numeric:
@@ -50,9 +53,10 @@ def estimator(name, fields, *, text_size=200):
     if "topic_profile" in fields:
         transforms.append(("topics", make_pipeline(
             FunctionTransformer(topic_dicts, validate=False), DictVectorizer(sparse=False)), "topic_profile"))
-    prep = ColumnTransformer(transforms, sparse_threshold=0)
+    prep = ColumnTransformer(transforms, sparse_threshold=0,
+                             transformer_weights={"text": text_weight} if "title_text" in fields else None)
     if name == "logistic":
-        classifier = LogisticRegression(max_iter=1000, class_weight="balanced")
+        classifier = LogisticRegression(max_iter=1000, class_weight="balanced", alpha=1 / logistic_c)
     elif name == "random_forest":
         classifier = RandomForestClassifier(n_estimators=300, max_depth=5, min_samples_leaf=5,
                                             class_weight="balanced", random_state=42, n_jobs=1)
@@ -73,6 +77,7 @@ def threshold(y, scores):
 
 
 def scores_for(y, scores, cutoff):
+    scores = np.asarray(scores)
     result = {"average_precision": average_precision_score(y, scores) if y.sum() else np.nan,
               "roc_auc": roc_auc_score(y, scores) if y.nunique() == 2 else np.nan,
               "f1": f1_score(y, scores >= cutoff, zero_division=0), "threshold": cutoff}
@@ -85,7 +90,7 @@ def scores_for(y, scores, cutoff):
     return result
 
 
-def evaluate_experiments(frame, *, models=MODELS, sets=SETS):
+def evaluate_experiments(frame, *, models=MODELS, sets=SETS, text_size=200, logistic_c=1, text_weight=1):
     """Reserve the latest training year for threshold selection, then refit."""
     frame = frame.sort_values(["year", "repo_id"]).copy()
     frame["title_text"] = frame.title_text.fillna("").astype(str)
@@ -119,10 +124,10 @@ def evaluate_experiments(frame, *, models=MODELS, sets=SETS):
                         if "title_text" in inner_fields and not inner.title_text.str.contains(r"\w\w+", regex=True).any():
                             inner_fields.remove("title_text")
                         if inner_fields:
-                            fitted = estimator(model_name, inner_fields).fit(inner[inner_fields], inner[target].astype(int))
+                            fitted = estimator(model_name, inner_fields, text_size=text_size, logistic_c=logistic_c, text_weight=text_weight).fit(inner[inner_fields], inner[target].astype(int))
                             cutoff = threshold(validation[target].astype(int),
                                                fitted.predict_proba(validation[inner_fields])[:, 1])
-                    fitted = estimator(model_name, fields).fit(train[fields], train[target].astype(int))
+                    fitted = estimator(model_name, fields, text_size=text_size, logistic_c=logistic_c, text_weight=text_weight).fit(train[fields], train[target].astype(int))
                     runs.append((model_name, name, fitted.predict_proba(test[fields])[:, 1], cutoff))
             for model_name, name, scores, cutoff in runs:
                 metrics.append({"target": target, "fold": str(year), "model": model_name, "features": name,

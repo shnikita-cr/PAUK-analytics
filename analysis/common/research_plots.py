@@ -5,7 +5,7 @@ from figure_export import show_figures
 from figure_style import COLORS, INK, apply_style
 from matplotlib.patches import Patch
 
-METRICS = (("average_precision", "PR AUC"), ("roc_auc", "ROC AUC"))
+METRICS = (("average_precision", "AP"), ("roc_auc", "ROC AUC"))
 QUALITY = (("precision", "Precision"), ("conditional_recall", "Recall"), ("conditional_f1", "F1"))
 MEAN = {"marker": "D", "markersize": 4, "markerfacecolor": "white", "markeredgecolor": INK}
 
@@ -52,7 +52,7 @@ def plot_metrics(metrics, basis=None):
         return
     for name, frame in by_basis(metrics, basis):
         for target, part in frame.groupby("target"):
-            scores = part[part.features.isin(["all", "baseline"])]
+            scores = part[part.features.isin(["all", "ALL", "baseline"])]
             if scores.empty:
                 continue
             scores = scores.assign(method=scores.model.where(scores.features.eq("baseline"),
@@ -85,7 +85,7 @@ def plot_ablation(metrics, basis=None):
         return
     columns = [column for column, _ in METRICS]
     for name, frame in by_basis(metrics, basis):
-        full = frame[frame.features.eq("all")]
+        full = frame[frame.features.isin(["all", "ALL"])]
         part = frame[frame.features.str.startswith("without_")]
         for target, group in part.groupby("target"):
             models = sorted(group.model.unique())

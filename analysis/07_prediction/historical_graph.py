@@ -15,6 +15,7 @@ AGGREGATES = ("mean", "median", "max", "std")
 GRAPH_FIELDS = [f"graph_{metric}_{stat}" for metric in GRAPH_METRICS for stat in AGGREGATES] + [
     "team_density", "community_count", "community_entropy"]
 VERSION = "annual-coauthors-v1"
+AI_FIELDS = {"artificial intelligence", "machine learning", "deep learning", "computer vision and pattern recognition"}
 
 
 def fields_of(value):
@@ -48,6 +49,7 @@ def topic_profile(papers):
     shares = {key: value / tagged for key, value in sorted(counts.items())} if tagged else {}
     return {"topic_profile": json.dumps(shares, sort_keys=True) if tagged else None, "topic_count": len(counts) if tagged else None,
             "topic_entropy": -sum(v * math.log(v) for v in shares.values()) if tagged else None,
+            "topic_ai_share": sum(v for k, v in shares.items() if k.casefold() in AI_FIELDS) if tagged else None,
             "topic_coverage": tagged / len(papers) if papers else None}
 
 
@@ -141,7 +143,8 @@ def annual_features(data, years, cache=None, *, include_graph=False):
                 metrics.to_csv(temporary, index_label="person_id")
                 temporary.replace(path)
         rows = []
-        for rid, pids in sorted(links.items()):
+        for rid in sorted(r["id"] for r in data["repositories"]):
+            pids = links[rid]
             papers = [papers_by_id[p] for p in sorted(pids) if p in papers_by_id]
             people = set().union(*(authors[p["id"]] for p in papers)) if papers else set()
             rows.append({"repo_id": rid, "year": year, **team_summary(graph, metrics, people), **topic_profile(papers)})

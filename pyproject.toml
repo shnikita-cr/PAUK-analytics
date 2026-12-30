@@ -14,7 +14,7 @@ dependencies = [
     "pymongo>=4.17.0",
     "requests>=2.34.2",
     "beautifulsoup4>=4.12",
-    "scikit-learn>=1.6.0",
+    "scikit-learn>=1.10.0",
     "python-dotenv>=1.2.4",
     "networkx>=3.4",
     "duckdb>=1.4",
@@ -92,3 +92,14 @@ dev = [
     "pre-commit>=4.7.0",
     "ruff>=0.17.7",
 ]
+
+[project.optional-dependencies]
+gnn = ["torch>=2.5"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

@@ -1,4 +1,6 @@
 """Run the research stage in dependency order."""
+import importlib.util
+import json
 import os
 import sys
 from datetime import date
@@ -19,6 +21,18 @@ def main() -> None:
     run(HERE / "model_evaluation.py")
     run(HERE / "temporal_multitarget.py", "--observed-through", observed_through)
     run(HERE / "target_correlation.py")
+    run(HERE / "text_sensitivity.py")
+    from config import stage_data
+
+    out = stage_data("07_prediction")
+    if importlib.util.find_spec("torch") is not None:
+        run(HERE / "gnn_experiment.py")
+    else:
+        for name in ("gnn_metrics.csv", "gnn_predictions.csv"):
+            (out / name).unlink(missing_ok=True)
+        (out / "gnn_status.json").write_text(json.dumps({
+            "status": "requires_gnn_extra", "command": "uv run --extra gnn python analysis/run_stage.py 07"
+        }, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

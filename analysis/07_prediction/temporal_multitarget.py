@@ -12,7 +12,7 @@ TEMPORAL_GROUPS = {
     "scientometrics": ["publication_count", "publication_year_span"],
     "github": ["age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
     "graph": GRAPH_FIELDS,
-    "topic": ["topic_profile", "topic_count", "topic_entropy", "topic_coverage"],
+    "topic": ["topic_profile", "topic_count", "topic_entropy", "topic_ai_share", "topic_coverage"],
     "people": ["author_count"],
     "text": ["title_words", "title_text"],
 }
@@ -120,6 +120,15 @@ def main():
     frame = historical_rows(sources(), args.observed_through, OUT / ".cache" / "annual_graph")
     OUT.mkdir(parents=True, exist_ok=True)
     frame.to_csv(OUT / "temporal_dataset.csv", index=False)
+    from research_experiments import GROUPS
+
+    feature_coverage = []
+    for year, part in frame.groupby("year"):
+        for group, fields in GROUPS.items():
+            for field in fields:
+                feature_coverage.append({"year": year, "group": group, "feature": field,
+                                         "rows": len(part), "known": int(part[field].notna().sum())})
+    pd.DataFrame(feature_coverage).to_csv(OUT / "temporal_feature_coverage.csv", index=False)
     metrics, predictions, coverage = evaluate_experiments(frame)
     metrics.to_csv(OUT / "temporal_metrics.csv", index=False)
     predictions.to_csv(OUT / "temporal_predictions.csv", index=False)
