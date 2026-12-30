@@ -18,6 +18,7 @@ def main() -> None:
     run(HERE / "data_quality.py")
     run(HERE / "model_evaluation.py")
     run(HERE / "temporal_multitarget.py", "--observed-through", observed_through)
+    run(HERE / "target_correlation.py")
 
 
 if __name__ == "__main__":

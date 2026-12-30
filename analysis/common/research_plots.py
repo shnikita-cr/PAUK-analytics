@@ -116,6 +116,34 @@ def plot_ablation(metrics, basis=None):
             plt.close(fig)
 
 
+def plot_target_correlation(matrix):
+    """Phi heatmap of the target pairs, one figure per basis."""
+    apply_style()
+    if matrix.empty:
+        print("No target pairs.")
+        return
+    for name, frame in matrix.groupby("basis"):
+        names = sorted(set(frame["first"]) | set(frame["second"]))
+        position = {target: index for index, target in enumerate(names)}
+        grid = np.full((len(names), len(names)), np.nan)
+        for row in frame.itertuples():
+            grid[position[row.first], position[row.second]] = row.phi
+            grid[position[row.second], position[row.first]] = row.phi
+        np.fill_diagonal(grid, 1.0)
+        fig, ax = plt.subplots(figsize=(.8 * len(names) + 4, .8 * len(names) + 3), layout="constrained")
+        image = ax.imshow(grid, cmap="RdBu_r", vmin=-1, vmax=1)
+        ax.set_xticks(range(len(names)), [label(target) for target in names], rotation=45, ha="right", fontsize=8)
+        ax.set_yticks(range(len(names)), [label(target) for target in names], fontsize=8)
+        for (row_index, column_index), value in np.ndenumerate(grid):
+            if not np.isnan(value):
+                ax.text(column_index, row_index, f"{value:.2f}", ha="center", va="center", fontsize=7,
+                        color="white" if abs(value) > .6 else INK)
+        fig.colorbar(image, ax=ax, shrink=.75, label="Phi coefficient on shared known rows")
+        fig.suptitle(title("Target association", name))
+        show_figures()
+        plt.close(fig)
+
+
 def plot_rules(quality):
     """Precision, recall and F1 of the candidate rules, one figure per target type."""
     apply_style()
