@@ -60,7 +60,9 @@ Small groups can give misleading AP differences.
 
 ## GraphSAGE
 
-Install the optional CPU extra with `uv sync --extra gnn`. Run the stages with
+Install the optional GPU extra with `uv sync --extra gnn`. It pins the CUDA 12.8
+build of PyTorch, so a recent NVIDIA driver is required; without a GPU the code
+falls back to the processor. Run the stages with
 `uv run --extra gnn python analysis/run_stage.py 07 08 09 --observed-through YYYY-MM-DD`.
 Without the extra, stage 07 writes a status file and removes stale GNN scores.
 The two-layer GraphSAGE model aggregates weighted neighbor means, pools author
