@@ -12,6 +12,7 @@ import pandas as pd
 GRAPH_METRICS = ("degree", "strength", "pagerank", "betweenness", "core", "clustering",
                  "mean_hops", "reachable_share")
 AGGREGATES = ("mean", "median", "max", "std")
+AUTHOR_FIELDS = ["author_count", "author_papers_mean", "author_papers_max", "author_span_mean"]
 GRAPH_FIELDS = [f"graph_{metric}_{stat}" for metric in GRAPH_METRICS for stat in AGGREGATES] + [
     "team_density", "community_count", "community_entropy"]
 VERSION = "annual-coauthors-v1"
@@ -142,12 +143,21 @@ def annual_features(data, years, cache=None, *, include_graph=False):
                 temporary = path.with_suffix(".tmp")
                 metrics.to_csv(temporary, index_label="person_id")
                 temporary.replace(path)
+        author_years = defaultdict(list)
+        for pid, paper in papers_by_id.items():
+            for person in authors[pid]:
+                author_years[person].append(int(paper["year"]))
         rows = []
         for rid in sorted(r["id"] for r in data["repositories"]):
             pids = links[rid]
             papers = [papers_by_id[p] for p in sorted(pids) if p in papers_by_id]
             people = set().union(*(authors[p["id"]] for p in papers)) if papers else set()
-            rows.append({"repo_id": rid, "year": year, **team_summary(graph, metrics, people), **topic_profile(papers)})
+            counts = [len(author_years[p]) for p in people]
+            spans = [max(author_years[p]) - min(author_years[p]) for p in people if author_years[p]]
+            rows.append({"repo_id": rid, "year": year, **team_summary(graph, metrics, people), **topic_profile(papers),
+                         "author_papers_mean": sum(counts) / len(counts) if counts else None,
+                         "author_papers_max": max(counts) if counts else None,
+                         "author_span_mean": sum(spans) / len(spans) if spans else None})
         if include_graph:
             yield year, pd.DataFrame(rows), graph, papers_by_id, authors, links
         else:

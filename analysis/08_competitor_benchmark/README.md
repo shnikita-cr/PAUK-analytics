@@ -1,11 +1,9 @@
-# Comparison with related methods
+# Competitor benchmark
 
-Stage 08 compares baseline ranks and models on common targets and folds.
-It reports paired average precision differences and feature ablations.
-A separate candidate comparison uses independent stage 04 labels and holds
-out source repositories. It reports incomplete annotation status when labels
-or references are missing.
+Stage 08 compares matched temporal predictions, reports repository bootstrap
+intervals, and summarizes results by scientific field. It also evaluates candidate
+rules, a calendar-year citation task, and local software metric inputs when
+available. Status files distinguish missing inputs from completed comparisons.
 
-Stage 07 metrics and stage 04 annotations provide the inputs. See
-`docs/research/related-work.md` for the connection to published methods.
-Run `uv run python analysis/run_stage.py 08`.
+See `docs/research/graph-experiments.md` for comparison boundaries and the local
+code metric schema. Run after stage 07.

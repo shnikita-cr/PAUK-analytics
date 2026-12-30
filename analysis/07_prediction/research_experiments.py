@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 import pandas as pd
-from historical_graph import GRAPH_FIELDS
+from historical_graph import AUTHOR_FIELDS, GRAPH_FIELDS
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.feature_extraction import DictVectorizer
@@ -18,7 +18,7 @@ GROUPS = {
     "GH": ["age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
     "G": GRAPH_FIELDS,
     "S": ["publication_count", "publication_year_span"],
-    "A": ["author_count"],
+    "A": AUTHOR_FIELDS,
     "T": ["title_words", "title_text"],
     "TOPIC": ["topic_profile", "topic_count", "topic_entropy", "topic_ai_share", "topic_coverage"],
 }
@@ -106,11 +106,11 @@ def evaluate_experiments(frame, *, models=MODELS, sets=SETS, text_size=200, logi
             last = train.year.max()
             inner, validation = train[train.year < last], train[train.year == last]
             y = test[target].astype(int)
-            runs = [("constant_prevalence", "baseline", np.repeat(train[target].mean(), len(test)), .5)]
+            runs = [("constant_prevalence", "baseline", np.repeat(train[target].mean(), len(test)), .5, "fixed")]
             for label, field in (("fork_popularity_rank", "forks_to_year"),
                                  ("prior_activity_rank", "commits_to_year")):
                 if field in test and test[field].notna().all():
-                    runs.append((label, "baseline", test[field].to_numpy(), .5))
+                    runs.append((label, "baseline", test[field].to_numpy(), .5, "fixed"))
             for name in sets:
                 fields = [f for f in fields_for(name) if f in train and train[f].notna().any()]
                 if "title_text" in fields and not train.title_text.str.contains(r"\w\w+", regex=True).any():
@@ -118,21 +118,22 @@ def evaluate_experiments(frame, *, models=MODELS, sets=SETS, text_size=200, logi
                 if not fields:
                     continue
                 for model_name in models:
-                    cutoff = .5
+                    cutoff, cutoff_source = .5, "fixed"
                     if inner[target].nunique() == 2 and validation[target].nunique() == 2:
                         inner_fields = [f for f in fields if inner[f].notna().any()]
                         if "title_text" in inner_fields and not inner.title_text.str.contains(r"\w\w+", regex=True).any():
                             inner_fields.remove("title_text")
                         if inner_fields:
                             fitted = estimator(model_name, inner_fields, text_size=text_size, logistic_c=logistic_c, text_weight=text_weight).fit(inner[inner_fields], inner[target].astype(int))
+                            cutoff_source = "validation"
                             cutoff = threshold(validation[target].astype(int),
                                                fitted.predict_proba(validation[inner_fields])[:, 1])
                     fitted = estimator(model_name, fields, text_size=text_size, logistic_c=logistic_c, text_weight=text_weight).fit(train[fields], train[target].astype(int))
-                    runs.append((model_name, name, fitted.predict_proba(test[fields])[:, 1], cutoff))
-            for model_name, name, scores, cutoff in runs:
+                    runs.append((model_name, name, fitted.predict_proba(test[fields])[:, 1], cutoff, cutoff_source))
+            for model_name, name, scores, cutoff, cutoff_source in runs:
                 metrics.append({"target": target, "fold": str(year), "model": model_name, "features": name,
                                 "train_rows": len(train), "test_rows": len(test), "positives": int(y.sum()),
-                                "prevalence": y.mean(), **scores_for(y, scores, cutoff)})
+                                "prevalence": y.mean(), "threshold_source": cutoff_source, **scores_for(y, scores, cutoff)})
                 predictions.extend({"repo_id": rid, "target": target, "fold": str(year), "model": model_name,
                                     "features": name, "actual": int(actual), "score": float(score)}
                                    for rid, actual, score in zip(test.repo_id, y, scores, strict=True))

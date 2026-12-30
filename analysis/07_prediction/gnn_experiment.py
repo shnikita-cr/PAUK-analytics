@@ -9,7 +9,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 from feature_matrix import OUT
-from historical_graph import annual_features, graph_key
+from historical_graph import AUTHOR_FIELDS, annual_features, graph_key
 from matrix_sources import sources
 from research_experiments import scores_for, threshold
 from scipy import sparse
@@ -17,8 +17,8 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-VARIANTS = {"GNN-G": [], "GNN-G+A+S": ["author_count", "publication_count", "publication_year_span"],
-            "GNN-G+GH+A+S": ["author_count", "publication_count", "publication_year_span",
+VARIANTS = {"GNN-G": [], "GNN-G+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span"],
+            "GNN-G+GH+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span",
                             "age_years", "forks_to_year", "commits_to_year", "stars_to_year"]}
 SEEDS = (42, 43, 44)
 
@@ -146,14 +146,15 @@ def run_target(frame, target, variant, seed, root, torch, device, epochs):
             continue
         last = train.year.max()
         inner, validation = train[train.year < last], train[train.year == last]
-        cutoff = .5
+        cutoff, cutoff_source = .5, "fixed"
         if inner[target].nunique() == 2 and validation[target].nunique() == 2:
             cutoff = threshold(validation[target].astype(int), fit(inner, validation))
+            cutoff_source = "validation"
         scores = fit(train, test)
         y = test[target].astype(int)
         outputs.append({"target": target, "fold": str(year), "model": f"graphsage_seed_{seed}",
                         "features": variant, "train_rows": len(train), "test_rows": len(test),
-                        "positives": int(y.sum()), "prevalence": y.mean(), **scores_for(y, scores, cutoff)})
+                        "positives": int(y.sum()), "prevalence": y.mean(), "threshold_source": cutoff_source, **scores_for(y, scores, cutoff)})
         predictions.extend({"repo_id": rid, "target": target, "fold": str(year),
                             "model": f"graphsage_seed_{seed}", "features": variant,
                             "actual": int(actual), "score": float(score)}

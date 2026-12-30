@@ -83,9 +83,13 @@ def evaluate(frame):
                        "mae": mean_absolute_error(actual, pred), "spearman": rho}
                 for k in (10, 20, 50):
                     if len(test) >= k:
-                        predicted = set(np.argsort(-pred, kind="stable")[:k])
-                        truth = set(np.argsort(-actual, kind="stable")[:k])
-                        row[f"top_overlap_at_{k}"] = len(predicted & truth) / k
+                        ordered = np.sort(actual)[::-1]
+                        tied = k < len(actual) and ordered[k - 1] == ordered[k]
+                        row[f"truth_boundary_tie_at_{k}"] = bool(tied)
+                        if not tied:
+                            predicted = set(np.argsort(-pred, kind="stable")[:k])
+                            truth = set(np.argsort(-actual, kind="stable")[:k])
+                            row[f"top_overlap_at_{k}"] = len(predicted & truth) / k
                 results.append(row)
     return pd.DataFrame(results)
 
