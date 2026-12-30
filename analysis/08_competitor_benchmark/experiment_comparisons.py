@@ -12,7 +12,7 @@ from config import stage_data  # noqa: E402
 
 INPUT = stage_data("07_prediction")
 OUT = stage_data("08_competitor_benchmark")
-PAIRS = (("GH+G", "GH"), ("S+G", "S"), ("GH+S+G", "GH+S"),
+PAIRS = (("G", "GH"), ("GH+G", "GH"), ("S+G", "S"), ("GH+S+G", "GH+S"),
          ("GH+S+TOPIC+G", "GH+S+TOPIC"), ("GH+S+TOPIC", "GH+S"),
          ("ALL", "without_G"), ("ALL", "without_T"), ("ALL", "without_TOPIC"),
          ("ALL", "without_A"), ("ALL", "without_S"), ("ALL", "without_GH"))
@@ -62,7 +62,8 @@ def compare(left, right, *, repeats=200, seed=42):
         delta = differences(fold)
         rows.append({"fold": year, "n": len(fold), "ap_delta": delta[0] if delta else np.nan})
     return {"mean_ap_delta": np.mean(folds), "ci_low": low, "ci_high": high,
-            "folds": len(folds), "repositories": len(repos), "bootstrap_valid": len(draws)}, rows
+            "folds": len(folds), "repositories": len(repos), "bootstrap_valid": len(draws),
+            "paired_rows": len(part), "left_rows": len(left), "right_rows": len(right)}, rows
 
 
 def main():
@@ -83,14 +84,15 @@ def main():
         matching = {"GNN-G": "G", "GNN-G+A+S": "G+A+S", "GNN-G+GH+A+S": "G+GH+A+S"}
         for (target, seed_model, variant), left in gnn.groupby(["target", "model", "features"]):
             for model in ("logistic", "random_forest", "gradient_boosting"):
-                right = frame[(frame.target == target) & (frame.model == model)
-                              & (frame.features == matching[variant])]
-                result, rows = compare(left, right, repeats=repeats)
-                if result is not None:
-                    identity = {"target": target, "model": seed_model, "left": variant,
-                                "right": f"{model}:{matching[variant]}"}
-                    summaries.append({**identity, **result})
-                    folds.extend({**identity, **row} for row in rows)
+                for features in (matching[variant], "ALL"):
+                    right = frame[(frame.target == target) & (frame.model == model)
+                                  & (frame.features == features)]
+                    result, rows = compare(left, right, repeats=repeats)
+                    if result is not None:
+                        identity = {"target": target, "model": seed_model, "left": variant,
+                                    "right": f"{model}:{features}"}
+                        summaries.append({**identity, **result})
+                        folds.extend({**identity, **row} for row in rows)
     pd.DataFrame(summaries).to_csv(OUT / "experiment_intervals.csv", index=False)
     pd.DataFrame(folds).to_csv(OUT / "experiment_fold_deltas.csv", index=False)
 

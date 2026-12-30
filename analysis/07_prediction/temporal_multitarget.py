@@ -18,7 +18,7 @@ TEMPORAL_GROUPS = {
 }
 
 
-def historical_rows(data, through, cache=None):
+def historical_rows(data, through, cache=None, stage02=None):
     """Use publication years and dated events only. Missing coverage remains missing."""
     signals = signal_records(data)
     pubs = {p["id"]: p for p in data["publications"]}
@@ -43,6 +43,10 @@ def historical_rows(data, through, cache=None):
     citation_path = STAGE / "citation_coverage.json"
     citation_rows = read_json(citation_path) if citation_path.exists() else []
     citation_dates = {r["source"]: r["captured_at"][:10] for r in citation_rows if r.get("dated_complete")}
+    citations = defaultdict(dict)
+    for citation in data["citations"]:
+        if citation.get("year"):
+            citations[citation["source"]][citation["citing_id"]] = int(citation["year"])
     rows = []
     for rid in repos:
         for kind in ("fork", "commit", "star"):
@@ -67,7 +71,7 @@ def historical_rows(data, through, cache=None):
                   for created in created_dates.values() if created]
     last_year = through.year - (1 if (through.month, through.day) == (12, 31) else 2)
     years = range(min(born_years, default=last_year), last_year + 1)
-    for year, annual in annual_features(data, years, cache):
+    for year, annual in annual_features(data, years, cache, stage02=stage02):
         annual = annual.set_index("repo_id").to_dict("index")
         for rid in repos:
             created = created_dates[rid]
@@ -96,12 +100,16 @@ def historical_rows(data, through, cache=None):
                    "commits_to_year": sum(y <= year for y in dates.get("commit", [])) if coverage.get("commit") else None,
                    "stars_to_year": sum(v for y, v in star_years.items() if y <= year) if star_ok else (sum(y <= year for y in dates["star"]) if coverage.get("star") else None),
                    "publication_count": len(papers), "publication_year_span": max(years) - min(years) if years else None,
+                   "citations_to_year": (sum(sum(y <= year for y in citations[p["id"]].values()) for p in papers)
+                                         if papers and all(citation_dates.get(p["id"], "") >= f"{year}-12-31"
+                                                           for p in papers) else None),
                    **annual.get(rid, {}),
                    "author_count": len(people), "title_text": title, "title_words": len(title.split()) if title else None}
             for kind in ("fork", "modified_fork", "owner_commit", "mention", "citation"):
                 # Citation coverage lacks successful empty queries. Publication year is a retrospective proxy.
-                row[f"target_{kind}"] = (int(year + 1 in dates.get(kind, []))
-                                         if coverage.get(kind) else None)
+                label = "modified_fork_first_commit_proxy" if kind == "modified_fork" else kind
+                row[f"target_{label}"] = (int(year + 1 in dates.get(kind, []))
+                                          if coverage.get(kind) else None)
             if coverage.get("modified_fork"):
                 first = [int(v[:4]) for v in events.get("derivative", [])] or derivatives[rid]
                 row["target_derivative_first_commit_proxy"] = int(year + 1 in first)
@@ -115,9 +123,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--observed-through", required=True, type=date.fromisoformat)
     args = parser.parse_args()
+    from feature_matrix import snapshot_tables
     from research_experiments import evaluate_experiments
 
-    frame = historical_rows(sources(), args.observed_through, OUT / ".cache" / "annual_graph")
+    graph, _ = snapshot_tables()
+    frame = historical_rows(sources(), args.observed_through, OUT / ".cache" / "annual_graph", stage02=graph)
     OUT.mkdir(parents=True, exist_ok=True)
     frame.to_csv(OUT / "temporal_dataset.csv", index=False)
     from research_experiments import GROUPS

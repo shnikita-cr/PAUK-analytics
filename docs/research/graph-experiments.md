@@ -15,10 +15,15 @@ GitHub histories cover surviving records and can omit deleted activity.
 
 The graph includes authors of all publications in the local export. Each paper
 contributes 1/(number of authors - 1) to each coauthor edge. PageRank, clustering
-and Louvain use these weights. Betweenness and mean hops use unweighted paths.
-Mean hops excludes the source and unreachable nodes; reachable share reports
+and Louvain use these weights. Betweenness uses inverse fractional weights as
+distances. Mean hops uses unweighted paths and excludes the source and unreachable nodes; reachable share reports
 coverage of the graph. Stage 07 computes exact betweenness and distances.
 Annual graph metrics use a content hash and algorithm version for caching.
+The stage 02 snapshot can supply metrics when its full fractional graph matches
+the annual graph, including all nodes and weights, and the NetworkX version and
+Louvain parameters match. Otherwise stage 07 computes the annual metrics.
+Stage 02 Brandes checkpoints resume exact annual betweenness calculations
+after interruption. Stage 02 uses unweighted clustering, as does stage 07.
 
 G aggregates author metrics by mean, median, maximum and standard deviation.
 It also includes team density and community diversity. A includes author count,
@@ -28,7 +33,11 @@ dates and do not enter the temporal experiment.
 TOPIC uses Publication.fields. Each tagged paper contributes equal weight split
 across its fields. Shares sum to one across tagged papers. Coverage uses all
 linked papers as the denominator. The AI share matches only explicit field names
-in AI_FIELDS; broad Computer Science labels do not identify AI. T uses titles
+in AI_FIELDS; broad Computer Science labels do not identify AI. TOPIC also
+contains profiles of the linked departments and authors. These profiles use
+unique publications through the feature year. Department links come from
+the stage 01 PRODUCED_BY export. Without that export the department profile
+has no coverage. T uses titles
 available through the feature year. TF-IDF vocabulary and scaling use training
 rows only.
 
@@ -79,5 +88,14 @@ definitions with the source data. Without these measurements the stage reports
 missing_local_code_metrics. This adapter does not run a clone detector or
 reproduce the original Java study.
 
-All metric files retain values in [0, 1] where applicable. Research notebooks
+Raw metric files retain values in [0, 1] where applicable. Stage 07 and 08
+also write percentage tables with the _percent suffix. AP differences and
+their intervals use percentage points in those tables. Research notebooks
 display rates as percentages and AP differences as percentage points.
+
+Modified fork and derivative dates use the first owner commit as a proxy.
+The data cannot establish the date of a functional change from that commit.
+Import and dependency searches lack event dates, so the temporal experiment
+cannot assign next-year outcomes for them. Snapshot targets retain these signals.
+GNN comparisons include matched feature sets and the full tabular model.
+Paired tables report the number of rows on each side and in the intersection.

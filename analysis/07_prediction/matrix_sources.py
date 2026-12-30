@@ -31,6 +31,15 @@ def name_key(value):
     return value.casefold()
 
 
+def publication_departments():
+    """Read publication dates and department links from the stage 01 snapshot."""
+    from neo4j_client import snapshot_directory
+
+    path = snapshot_directory() / "exports" / "01_descriptive_analytics" / "shared" / "relationships" / "PRODUCED_BY__1.jsonl"
+    return [{"publication_id": r["from_id"], "department_id": r["to_id"]}
+            for r in read_lines(path)] if path.exists() else []
+
+
 def sources():
     """Read the full graph repository list and the available observations."""
     return {
@@ -47,6 +56,7 @@ def sources():
         "citations": read_lines(TABLES / "openalex_cited_by.jsonl"),
         "publications": read_lines(TABLES / "publications.jsonl"),
         "authored": read_lines(TABLES / "authored.jsonl"),
+        "publication_departments": publication_departments(),
         "corpus": read_lines(TABLES / "corpus.jsonl"),
         "stars": read_json(STAGE / "star_history.json"),
     }
@@ -153,11 +163,11 @@ def signal_records(data):
                 labels[signal] = 1 if hit else (0 if detail["complete"] else None)
                 events[signal] = [f["first_own_commit"][:10] for f in detail["forks"]
                                   if f.get(field) and f.get("first_own_commit")]
-                if field == "modified":
-                    known = detail["complete"]
-                    labels["owner_commit"] = labels[signal]
-                    events["owner_commit"] = events[signal]
-                    commit_known = known
+            known = detail["complete"]
+            events["owner_commit"] = [f["first_own_commit"][:10] for f in detail["forks"]
+                                      if f.get("first_own_commit")]
+            labels["owner_commit"] = 1 if events["owner_commit"] else (0 if known else None)
+            commit_known = known
             # A functional change has no exact date in the comparison response.
         for row in relevant:
             pub = publications.get(row.get("publication_id"), {})

@@ -17,8 +17,8 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-VARIANTS = {"GNN-G": [], "GNN-G+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span"],
-            "GNN-G+GH+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span",
+VARIANTS = {"GNN-G": [], "GNN-G+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span", "citations_to_year"],
+            "GNN-G+GH+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span", "citations_to_year",
                             "age_years", "forks_to_year", "commits_to_year", "stars_to_year"]}
 SEEDS = (42, 43, 44)
 

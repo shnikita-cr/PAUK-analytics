@@ -3,8 +3,10 @@ import ast
 import hashlib
 import json
 import math
+import sys
 from collections import Counter, defaultdict
 from itertools import combinations
+from pathlib import Path
 
 import networkx as nx
 import pandas as pd
@@ -15,7 +17,7 @@ AGGREGATES = ("mean", "median", "max", "std")
 AUTHOR_FIELDS = ["author_count", "author_papers_mean", "author_papers_max", "author_span_mean"]
 GRAPH_FIELDS = [f"graph_{metric}_{stat}" for metric in GRAPH_METRICS for stat in AGGREGATES] + [
     "team_density", "community_count", "community_entropy"]
-VERSION = "annual-coauthors-v1"
+VERSION = "annual-coauthors-v3"
 AI_FIELDS = {"artificial intelligence", "machine learning", "deep learning", "computer vision and pattern recognition"}
 
 
@@ -54,19 +56,30 @@ def topic_profile(papers):
             "topic_coverage": tagged / len(papers) if papers else None}
 
 
-def annual_graph(graph, *, seed=42):
-    """Use fractional coauthor weights. Distances and betweenness count unweighted hops."""
+def annual_graph(graph, *, seed=42, compatible=None, checkpoint=None):
+    """Use inverse fractional weights for betweenness and unweighted hops for distance."""
     nodes = list(graph)
     if not nodes:
         return pd.DataFrame(columns=[*GRAPH_METRICS, "community"]).rename_axis("person_id")
+    if compatible is not None:
+        return compatible[[*GRAPH_METRICS, "community"]].copy()
     communities = nx.community.louvain_communities(graph, weight="weight", seed=seed)
     membership = {node: i for i, group in enumerate(communities) for node in group}
     degree = dict(graph.degree())
     strength = dict(graph.degree(weight="weight"))
     rank = nx.pagerank(graph, weight="weight")
-    between = nx.betweenness_centrality(graph, weight=None)
+    for _, _, edge in graph.edges(data=True):
+        edge["distance"] = 1 / edge["weight"]
+    if checkpoint:
+        stage02 = str(Path(__file__).resolve().parents[1] / "02_graph_analytics")
+        if stage02 not in sys.path:
+            sys.path.insert(0, stage02)
+        from graph_metrics import exact_betweenness
+        between = exact_betweenness(graph, checkpoint, workers=1)
+    else:
+        between = nx.betweenness_centrality(graph, weight="distance")
     core = nx.core_number(graph)
-    clustering = nx.clustering(graph, weight="weight")
+    clustering = nx.clustering(graph)
     rows = []
     for node in nodes:
         distances = nx.single_source_shortest_path_length(graph, node)
@@ -107,9 +120,25 @@ def graph_key(graph):
     return digest.hexdigest()
 
 
-def annual_features(data, years, cache=None, *, include_graph=False):
+def contextual_topics(papers, people, all_papers, departments, department_papers, author_papers):
+    """Describe departments and authors using their publications through the cutoff."""
+    dept_ids = set().union(*(departments[p["id"]] for p in papers)) if papers else set()
+    result = {}
+    for prefix, ids, index in (("department", dept_ids, department_papers),
+                               ("author", people, author_papers)):
+        pids = set().union(*(index[identity] for identity in ids)) if ids else set()
+        profile = topic_profile([all_papers[pid] for pid in sorted(pids)])
+        for field in ("profile", "count", "entropy"):
+            result[f"{prefix}_topic_{field}"] = profile[f"topic_{field}"]
+    return result
+
+
+def annual_features(data, years, cache=None, *, include_graph=False, stage02=None):
     """Yield one repository feature table and the graph for each requested year."""
     authors, links, publications = defaultdict(set), defaultdict(set), defaultdict(list)
+    departments = defaultdict(set)
+    for row in data.get("publication_departments", []):
+        departments[row["publication_id"]].add(row["department_id"])
     for row in data["authored"]:
         authors[row["publication_id"]].add(row["person_id"])
     for row in data["implements"]:
@@ -117,6 +146,8 @@ def annual_features(data, years, cache=None, *, include_graph=False):
     for paper in data["publications"]:
         if paper.get("year"):
             publications[int(paper["year"])].append(paper)
+    compatible = None
+    stage02_checked = False
     graph = nx.Graph()
     papers_by_id = {}
     for year in sorted(set(years)):
@@ -137,16 +168,26 @@ def annual_features(data, years, cache=None, *, include_graph=False):
         if path and path.exists():
             metrics = pd.read_csv(path, dtype={"person_id": str}).set_index("person_id")
         else:
-            metrics = annual_graph(graph)
+            if stage02 is not None and not stage02_checked:
+                from stage02_metrics import load_stage02
+                compatible = load_stage02(stage02, graph_key)
+                stage02_checked = True
+            reused = compatible[1] if compatible and compatible[0] == key else None
+            metrics = annual_graph(graph, compatible=reused,
+                                   checkpoint=(cache / "brandes" / key) if cache else None)
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 temporary = path.with_suffix(".tmp")
                 metrics.to_csv(temporary, index_label="person_id")
                 temporary.replace(path)
         author_years = defaultdict(list)
+        department_papers, author_papers = defaultdict(set), defaultdict(set)
         for pid, paper in papers_by_id.items():
+            for department in departments[pid]:
+                department_papers[department].add(pid)
             for person in authors[pid]:
                 author_years[person].append(int(paper["year"]))
+                author_papers[person].add(pid)
         rows = []
         for rid in sorted(r["id"] for r in data["repositories"]):
             pids = links[rid]
@@ -155,6 +196,7 @@ def annual_features(data, years, cache=None, *, include_graph=False):
             counts = [len(author_years[p]) for p in people]
             spans = [max(author_years[p]) - min(author_years[p]) for p in people if author_years[p]]
             rows.append({"repo_id": rid, "year": year, **team_summary(graph, metrics, people), **topic_profile(papers),
+                         **contextual_topics(papers, people, papers_by_id, departments, department_papers, author_papers),
                          "author_papers_mean": sum(counts) / len(counts) if counts else None,
                          "author_papers_max": max(counts) if counts else None,
                          "author_span_mean": sum(spans) / len(spans) if spans else None})

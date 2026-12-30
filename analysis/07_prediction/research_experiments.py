@@ -17,10 +17,12 @@ from sklearn.preprocessing import FunctionTransformer, StandardScaler
 GROUPS = {
     "GH": ["age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
     "G": GRAPH_FIELDS,
-    "S": ["publication_count", "publication_year_span"],
+    "S": ["publication_count", "publication_year_span", "citations_to_year"],
     "A": AUTHOR_FIELDS,
     "T": ["title_words", "title_text"],
-    "TOPIC": ["topic_profile", "topic_count", "topic_entropy", "topic_ai_share", "topic_coverage"],
+    "TOPIC": ["topic_profile", "topic_count", "topic_entropy", "topic_ai_share", "topic_coverage",
+              "department_topic_profile", "department_topic_count", "department_topic_entropy",
+              "author_topic_profile", "author_topic_count", "author_topic_entropy"],
 }
 SETS = ("GH", "G", "S", "A", "T", "TOPIC", "S+G", "G+A+S", "G+GH+A+S", "GH+G", "GH+S", "GH+S+G",
         "GH+S+TOPIC", "GH+S+TOPIC+G", "ALL", *(f"without_{g}" for g in GROUPS))
@@ -28,6 +30,7 @@ MODELS = ("logistic", "random_forest", "gradient_boosting")
 
 
 TEXT_PARTS = {"TNUM": ["title_words"], "TFIDF": ["title_text"]}
+TOPIC_PROFILES = ("topic_profile", "department_topic_profile", "author_topic_profile")
 
 
 def fields_for(name):
@@ -42,7 +45,7 @@ def topic_dicts(values):
 
 
 def estimator(name, fields, *, text_size=200, logistic_c=1, text_weight=1):
-    numeric = [f for f in fields if f not in ("title_text", "topic_profile")]
+    numeric = [f for f in fields if f not in ("title_text", *TOPIC_PROFILES)]
     transforms = []
     if numeric:
         transforms.append(("numeric", make_pipeline(
@@ -50,9 +53,10 @@ def estimator(name, fields, *, text_size=200, logistic_c=1, text_weight=1):
             StandardScaler()), numeric))
     if "title_text" in fields:
         transforms.append(("text", TfidfVectorizer(max_features=text_size), "title_text"))
-    if "topic_profile" in fields:
-        transforms.append(("topics", make_pipeline(
-            FunctionTransformer(topic_dicts, validate=False), DictVectorizer(sparse=False)), "topic_profile"))
+    for field in TOPIC_PROFILES:
+        if field in fields:
+            transforms.append((field, make_pipeline(
+                FunctionTransformer(topic_dicts, validate=False), DictVectorizer(sparse=False)), field))
     prep = ColumnTransformer(transforms, sparse_threshold=0,
                              transformer_weights={"text": text_weight} if "title_text" in fields else None)
     if name == "logistic":

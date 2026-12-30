@@ -8,6 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
+from metric_percentages import write_percentages  # noqa: E402
 from stage_runner import run  # noqa: E402
 
 
@@ -33,6 +34,8 @@ def main() -> None:
         (out / "gnn_status.json").write_text(json.dumps({
             "status": "requires_gnn_extra", "command": "uv run --extra gnn python analysis/run_stage.py 07"
         }, indent=2), encoding="utf-8")
+
+    write_percentages(out, ("temporal_metrics", "snapshot_metrics", "gnn_metrics", "text_sensitivity"))
 
 
 if __name__ == "__main__":
