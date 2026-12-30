@@ -2,26 +2,27 @@
 import argparse
 from collections import defaultdict
 from datetime import date
-from itertools import combinations
 
 import pandas as pd
 from feature_matrix import OUT
+from historical_graph import GRAPH_FIELDS, annual_features
 from matrix_sources import STAGE, read_json, read_lines, signal_records, sources
 
 TEMPORAL_GROUPS = {
     "scientometrics": ["publication_count", "publication_year_span"],
     "github": ["age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
-    "graph": ["historical_author_degree"],
+    "graph": GRAPH_FIELDS,
+    "topic": ["topic_profile", "topic_count", "topic_entropy", "topic_coverage"],
     "people": ["author_count"],
     "text": ["title_words", "title_text"],
 }
 
 
-def historical_rows(data, through):
+def historical_rows(data, through, cache=None):
     """Use publication years and dated events only. Missing coverage remains missing."""
     signals = signal_records(data)
     pubs = {p["id"]: p for p in data["publications"]}
-    links, authors, neighbours = defaultdict(set), defaultdict(set), defaultdict(set)
+    links, authors = defaultdict(set), defaultdict(set)
     for r in data["implements"]:
         links[r["repo_id"]].add(r["publication_id"])
     for r in data["authored"]:
@@ -64,13 +65,10 @@ def historical_rows(data, through):
     created_dates = {rid: creation_date(rid, repo) for rid, repo in repos.items()}
     born_years = [int(created[:4])
                   for created in created_dates.values() if created]
-    for year in range(min([*pub_years, *born_years], default=through.year), through.year + 1):
-        for pid in pub_years[year]:
-            for a, b in combinations(sorted(authors[pid]), 2):
-                neighbours[a].add(b)
-                neighbours[b].add(a)
-        if date(year, 12, 31) >= through or date(year + 1, 12, 31) > through:
-            continue
+    last_year = through.year - (1 if (through.month, through.day) == (12, 31) else 2)
+    years = range(min(born_years, default=last_year), last_year + 1)
+    for year, annual in annual_features(data, years, cache):
+        annual = annual.set_index("repo_id").to_dict("index")
         for rid in repos:
             created = created_dates[rid]
             if not created or int(created[:4]) > year:
@@ -98,7 +96,7 @@ def historical_rows(data, through):
                    "commits_to_year": sum(y <= year for y in dates.get("commit", [])) if coverage.get("commit") else None,
                    "stars_to_year": sum(v for y, v in star_years.items() if y <= year) if star_ok else (sum(y <= year for y in dates["star"]) if coverage.get("star") else None),
                    "publication_count": len(papers), "publication_year_span": max(years) - min(years) if years else None,
-                   "historical_author_degree": sum(len(neighbours[p]) for p in people) / len(people) if people else None,
+                   **annual.get(rid, {}),
                    "author_count": len(people), "title_text": title, "title_words": len(title.split()) if title else None}
             for kind in ("fork", "modified_fork", "owner_commit", "mention", "citation"):
                 # Citation coverage lacks successful empty queries. Publication year is a retrospective proxy.
@@ -117,12 +115,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--observed-through", required=True, type=date.fromisoformat)
     args = parser.parse_args()
-    from model_evaluation import evaluate
+    from research_experiments import evaluate_experiments
 
-    frame = historical_rows(sources(), args.observed_through)
+    frame = historical_rows(sources(), args.observed_through, OUT / ".cache" / "annual_graph")
     OUT.mkdir(parents=True, exist_ok=True)
     frame.to_csv(OUT / "temporal_dataset.csv", index=False)
-    metrics, predictions, coverage = evaluate(frame, TEMPORAL_GROUPS, temporal=True)
+    metrics, predictions, coverage = evaluate_experiments(frame)
     metrics.to_csv(OUT / "temporal_metrics.csv", index=False)
     predictions.to_csv(OUT / "temporal_predictions.csv", index=False)
     coverage.to_csv(OUT / "temporal_coverage.csv", index=False)
