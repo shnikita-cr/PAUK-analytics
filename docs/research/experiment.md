@@ -27,7 +27,9 @@ The union rule has conditional recall 1 by construction, so report its precision
 and coverage rather than treating recall 1 as a scientific finding.
 Annotate the full sample before evaluation. A second reviewer can independently
 label a subset and report agreement (Cohen's kappa) before resolving differences.
-The annotation step is the remaining scientific operation; do not create synthetic labels.
+Labels written with a language model carry a `model_assisted` note and do not
+replace the independent manual pass. The annotation step remains the scientific
+operation; do not create synthetic labels.
 
 ## 2. Robustness (stage 06)
 
