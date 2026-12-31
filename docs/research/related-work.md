@@ -36,3 +36,58 @@ uses stage 04 independent labels to compare fork, import, dependency, mention
 and citation rules with a combined model. These rules follow the criteria in the
 table above. They do not reproduce the full training procedures of the cited
 papers. Report candidate recall only within the retrieved union.
+
+## Graph extensions on common PAUK data
+
+Stage 08 `literature_comparison.py` compares GH with GH+G (popularity
+baseline inspired by Bhattarai and GitScholar), GH+S with GH+S+G
+(GitScholar-inspired), and scientific and topic-adjusted baselines with
+their graph extensions. The feature families are adaptations. GitScholar
+predicts citation impact for papers, while the main PAUK task predicts
+repository reuse signals. The separate citation benchmark addresses
+next-year paper citations. Neither experiment reproduces the original
+datasets or published scores.
+
+Each pair uses the intersection of repository, target and year, checks
+target agreement and reports yearly AP, sample size and paired differences.
+The summary uses equal weight per test year and repository-cluster bootstrap
+intervals conditional on fitted models. Compare coverage before comparing
+different pairs. Yeow's clone-based task requires independent code metrics
+and clone labels; the software metrics adapter reports missing inputs when
+these are absent.
+
+The citation task also runs `citation_graph.py`, which joins annual graph
+features through publication-to-repository implementation links. It compares
+the same citation baseline with and without graph features on the same
+graph-covered papers. The graph describes repository author teams, not the
+paper citation network. The experiment reports MAE and Spearman correlation
+by year and model. Coverage can be small. Extrapolated log predictions use
+the maximum training count as an upper bound. This adaptation cannot
+reproduce the original GitScholar result.
+
+## External datasets
+
+Two independent external experiments use the authors' released data:
+
+- GitScholar: `gitscholar_external.py` predicts next-calendar-year citations
+  of externally linked arXiv papers. It compares Ridge and histogram boosting
+  with citation, author-count and GitHub activity features, with and without
+  historical coauthor degree and strength. Each test year follows all training
+  years. Repository links define a retrospective cohort and may come from later
+  crawls. This selection limits prospective interpretation. Citation coverage
+  through the supplied date is an assumption to verify against the source.
+- Bhattarai et al.: `bhattarai_external.py` uses the released
+  `detailed_commits_all.csv`. It classifies papers above the yearly citation
+  90th percentile, with the original star-history filter. Logistic regression
+  and random forest compare repository attributes, author graph features and
+  their combination on identical stratified folds. Author names approximate
+  identities. Graph edges use earlier years only. Citation counts and GitHub
+  attributes are retrospective snapshots, so this experiment measures
+  association, not a prospective forecast.
+
+Run each script with `--download` to fetch its pinned public source. GitScholar
+also requires `--observed-through YYYY-MM-DD` for the assumed observation
+boundary. Both scripts accept `--data` and `--output`. The external runs
+write metrics and manifests separately from PAUK results. Their targets,
+samples and validation differ, so compare baseline versus graph within each
+dataset. These adapters do not reproduce every model in the original papers.

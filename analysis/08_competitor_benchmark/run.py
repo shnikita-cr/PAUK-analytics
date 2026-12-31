@@ -12,8 +12,10 @@ from config import stage_data  # noqa: E402
 if __name__ == "__main__":
     run(HERE / "benchmark.py")
     run(HERE / "experiment_comparisons.py")
+    run(HERE / "literature_comparison.py")
     run(HERE / "topic_comparison.py")
     run(HERE / "citation_benchmark.py")
+    run(HERE / "citation_graph.py")
     run(HERE / "software_metrics_benchmark.py")
     run(HERE / "candidate_benchmark.py")
     write_percentages(stage_data("08_competitor_benchmark"), ("experiment_intervals", "experiment_fold_deltas",
