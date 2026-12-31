@@ -3,6 +3,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from figure_export import show_figures
+from figure_style import BLUE, INK, apply_style
 
 
 def load(root, stage, name):
@@ -51,20 +53,15 @@ def summary_percent(frame):
 
 
 def plot_sets(frame, target, model):
+    from model_visuals import absolute, heatmap, time_series
+
     if frame.empty:
         return
-    part = frame[(frame.target == target) & (frame.model == model)]
-    names = ["GH", "G", "S", "A", "T", "TOPIC", "S+G", "GH+G", "GH+S",
-             "GH+S+G", "GH+S+TOPIC", "GH+S+TOPIC+G", "ALL"]
-    data = part[part.features.isin(names)].groupby("features").average_precision.mean().reindex(names).dropna()
-    if data.empty:
-        return
-    fig, ax = plt.subplots(figsize=(10, 5), layout="constrained")
-    bars = ax.barh(data.index, 100 * data.values, color="#0072B2")
-    ax.bar_label(bars, fmt="%.1f", padding=3)
-    ax.set(xlabel="Mean AP across years (%)", title=f"{target} | {model}", xlim=(0, 110))
-    ax.invert_yaxis()
-    plt.show()
+    part = frame[frame.model.eq(model)]
+    apply_style()
+    absolute(part, target)
+    heatmap(part, target)
+    time_series(part, target)
 
 
 def plot_intervals(frame, target, model):
@@ -73,13 +70,16 @@ def plot_intervals(frame, target, model):
     part = frame[(frame.target == target) & (frame.model == model)].dropna(subset=["ci_low", "ci_high"])
     if part.empty:
         return
+    apply_style()
     part = part.sort_values("mean_ap_delta")
-    labels = part.left + " vs " + part.right
-    fig, ax = plt.subplots(figsize=(10, max(3, .45 * len(part))), layout="constrained")
+    labels = part.left + " minus " + part.right
+    fig, ax = plt.subplots(figsize=(10, max(3, .42 * len(part) + 1.5)), layout="constrained")
     positions = range(len(part))
-    ax.hlines(positions, 100 * part.ci_low, 100 * part.ci_high, color="#0072B2", linewidth=2)
-    ax.scatter(100 * part.mean_ap_delta, positions, color="#D55E00", zorder=3)
-    ax.axvline(0, color="black", linewidth=.8)
+    ax.hlines(positions, 100 * part.ci_low, 100 * part.ci_high, color=BLUE, linewidth=2)
+    ax.scatter(100 * part.mean_ap_delta, positions, color=INK, zorder=3)
+    ax.axvline(0, color=INK, linewidth=.8)
     ax.set_yticks(list(positions), labels)
-    ax.set(xlabel="Mean AP difference (percentage points), 95% interval", title=f"{target} | {model}")
-    plt.show()
+    ax.set(title=f"Paired AP differences: {target.removeprefix('target_').replace('_', ' ')}",
+           xlabel="Mean AP difference, pp (95% bootstrap interval)")
+    show_figures()
+    plt.close(fig)

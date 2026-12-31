@@ -4,9 +4,9 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib.ticker import MaxNLocator
 
-INK = "#243447"
-BLUE = "#0072B2"
-COLORS = (BLUE, "#D55E00", "#009E73", "#CC79A7")
+INK = "#111111"
+BLUE = "#356A91"
+COLORS = (BLUE, "#777D85", "#547D70", "#8A6480")
 
 
 def apply_style():
@@ -16,10 +16,10 @@ def apply_style():
         "font.family": "DejaVu Sans", "font.size": 10,
         "axes.titlesize": 12, "axes.titleweight": "medium",
         "axes.labelsize": 10, "axes.labelcolor": INK,
-        "axes.edgecolor": "#cbd5e1", "axes.linewidth": .7,
+        "axes.edgecolor": "#D8DCE0", "axes.linewidth": .7,
         "axes.spines.top": False, "axes.spines.right": False,
         "axes.spines.left": False, "axes.grid": True,
-        "axes.axisbelow": True, "grid.color": "#dbe3eb", "grid.alpha": .65,
+        "axes.axisbelow": True, "grid.color": "#D8DCE0", "grid.alpha": .8,
         "grid.linewidth": .6, "axes.grid.axis": "y",
         "xtick.color": INK, "ytick.color": INK,
         "xtick.labelsize": 9, "ytick.labelsize": 9,
