@@ -74,8 +74,8 @@ def annual_graph(graph, *, seed=42, compatible=None, checkpoint=None):
         stage02 = str(Path(__file__).resolve().parents[1] / "02_graph_analytics")
         if stage02 not in sys.path:
             sys.path.insert(0, stage02)
-        from graph_metrics import exact_betweenness
-        between = exact_betweenness(graph, checkpoint, workers=1)
+        from graph_metrics import cpu_workers, exact_betweenness
+        between = exact_betweenness(graph, checkpoint, workers=cpu_workers())
     else:
         between = nx.betweenness_centrality(graph, weight="distance")
     core = nx.core_number(graph)

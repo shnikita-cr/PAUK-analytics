@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 import warnings
 from collections import Counter
@@ -64,6 +65,11 @@ def _brandes_batch(batch):
         _worker_graph, sources=active, targets=_worker_nodes, normalized=True, weight="distance"
     )
     return np.fromiter((partial[n] for n in _worker_nodes), dtype=np.float64, count=len(_worker_nodes))
+
+
+def cpu_workers():
+    """Pick the parallel worker count from the machine instead of a fixed number."""
+    return os.cpu_count() or 1
 
 
 def exact_betweenness(graph, cache_dir=None, workers=1):
@@ -145,7 +151,7 @@ def centralities(graph, params, cache_dir=None, operation_cache=None):
     # NetworkX betweenness uses a named distance attribute.
     for _, _, edge in graph.edges(data=True):
         edge["distance"] = 1 / edge["weight"]
-    between = exact_betweenness(graph, cache_dir, params.get("betweenness_workers", 1))
+    between = exact_betweenness(graph, cache_dir, params.get("betweenness_workers") or cpu_workers())
     topology, weighted = graph_keys(graph)
     pr = memo(operation_cache, weighted, "pagerank", lambda: nx.pagerank(graph, weight="weight", max_iter=500))
     core = memo(operation_cache, topology, "core_number", lambda: nx.core_number(graph))
