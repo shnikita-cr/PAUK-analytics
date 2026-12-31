@@ -37,7 +37,13 @@ COLUMNS = ("distance_type", "distance", "pairs", "sources", "reachable_pairs", "
 def _aggregate(directory, kind, count, destination):
     temporary = destination.with_suffix(".tmp")
     spill_root = Path(os.environ.get("PAUK_DUCKDB_TEMP_DIR", Path(gettempdir()) / "pauk-duckdb"))
-    spill_root.mkdir(parents=True, exist_ok=True)
+    try:
+        spill_root.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # PAUK_DUCKDB_TEMP_DIR may name a drive that is absent on this machine;
+        # the default temp dir exists everywhere, so fall back to it.
+        spill_root = Path(gettempdir()) / "pauk-duckdb"
+        spill_root.mkdir(parents=True, exist_ok=True)
     spill_directory = spill_root / f"{kind}-{directory.name.rsplit('-', 1)[-1]}"
     spill_directory.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(config={"memory_limit": os.environ.get("PAUK_DUCKDB_MEMORY_LIMIT", "3GB"),
