@@ -14,8 +14,8 @@ Research on local PAUK MongoDB and Neo4j exports.
 | analysis/05_social_analytics | Social analysis |
 | analysis/06_statistical_validation | Statistical checks |
 | analysis/07_prediction | Feature table and experiments |
-| analysis/07_5_graph_visualization | Interactive graph exploration |
-| analysis/08_research_paper | Research reports |
+| analysis/08_competitor_benchmark | Comparisons with baseline methods |
+| analysis/09_research_paper | Research reports |
 | data/source | Raw database and API exports, query snapshots and caches |
 | data/tables | Common extracted tables, node_ and rel_ Parquet tables |
 | data/<stage> | Outputs from the corresponding stage |
@@ -49,6 +49,7 @@ directory together with `manifest.json`, so the notebooks read the newest
 snapshot without a separate activation step. OpenAlex enrichment and other
 stage-specific tables must be regenerated for the new snapshot.
 
+The reuse definition is in [docs/research/reuse-definition.md](docs/research/reuse-definition.md).
 The full run order, folder by folder, is in `docs/run-order.md`. Export `.env`
 into the shell with `set -a; . ./.env; set +a` before running a notebook, so the
 `PYTHONUTF8=1` setting in `.env` reaches `jupyter execute`. Use

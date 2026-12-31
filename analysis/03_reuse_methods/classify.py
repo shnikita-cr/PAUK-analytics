@@ -11,9 +11,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+import argparse
 import json
 import re
 from collections import Counter, defaultdict
+from datetime import date
 
 from config import ROOT, TABLES, stage_data  # noqa: E402
 
@@ -39,7 +41,7 @@ NON_ITMO_ORG = re.compile(
     r"(university|universit|institute|inc\.?|ltd|llc|gmbh|corp|laboratory|lab\b|college|school)",
     re.IGNORECASE,
 )
-INDEPENDENT = frozenset({"external", "itmo_other_team", "unknown"})
+INDEPENDENT = frozenset({"external", "itmo_other_team"})
 NON_FUNCTIONAL = re.compile(
     r"(^|/)(examples?|experiments?|cases?|tutorials?|docs?|tests?|test|benchmarks?|notebooks?)(/|$)",
     re.IGNORECASE,
@@ -80,9 +82,12 @@ def year_of(value: str | None) -> int | None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--observed-through", type=date.fromisoformat, required=True)
+    args = parser.parse_args()
     repos = {row["repo_id"]: row for row in load_json("forks_by_repo.json")}
     compares = load_json("fork_compare.json")
-    pulls = {(row["upstream"], row["fork_owner"]): row for row in load_json("fork_pulls.json")}
+    pulls = {(row["upstream"].casefold(), row["fork_owner"].casefold(), row["fork_name"].split("/")[-1].casefold()): row for row in load_json("fork_pulls.json")}
     owners = {(row["login"] or "").casefold(): row for row in load_json("fork_owners.json")}
     mongo_repos = {row["id"]: row for row in load_lines("repositories")}
     ownership = load_json("repo_ownership.json")
@@ -146,12 +151,15 @@ def main() -> None:
         own_commits = [c for c in commits if (c.get("login") or "").casefold() == owner]
         added = [f for f in code_files if f.get("status") == "added"]
         code_additions = sum(int(f.get("additions") or 0) for f in code_files)
-        pull = pulls.get((row["upstream"], row["fork_owner"])) or {}
+        pull = pulls.get((row["upstream"].casefold(), owner, row["fork_name"].split("/")[-1].casefold())) or {}
         pull_items = pull.get("pulls") or []
         merged = [p for p in pull_items if p.get("merged_at")]
         open_pr = [p for p in pull_items if p.get("state") == "open"]
 
-        first_commit = min((c.get("date") for c in own_commits if c.get("date")), default=None)
+        first_commit = min(
+            (c["date"] for c in own_commits if c.get("date") and row.get("fork_created_at")
+             and c["date"] >= row["fork_created_at"]), default=None,
+        )
         created_year = year_of(row.get("fork_created_at"))
         own_commit_year = year_of(first_commit)
         pr_created_years = {year_of(p.get("created_at")) for p in pull_items} - {None}
@@ -160,16 +168,16 @@ def main() -> None:
         pr_merged_year = min(pr_merged_years) if pr_merged_years else None
         flags = {
             "has_own_commits": bool(own_commits),
-            "is_modified": bool(own_commits or functional),
-            "is_derivative": bool(functional and functional_additions >= 20),
+            "is_modified": status == 200 and bool(ahead and own_commits),
+            "is_derivative": status == 200 and bool(ahead and own_commits and functional and functional_additions >= 20),
             "has_pr": bool(pull_items),
             "is_pr_merged": bool(merged),
         }
         change_year = None
         change_year_source = None
         if flags["is_modified"]:
-            change_year = own_commit_year or created_year
-            change_year_source = "own_commit" if own_commit_year else "fork_created"
+            change_year = own_commit_year
+            change_year_source = "own_commit" if own_commit_year else None
         event_year = min(
             (year for year in (created_year, own_commit_year, pr_created_year, pr_merged_year) if year is not None),
             default=None,
@@ -264,6 +272,8 @@ def main() -> None:
             "is_bot": is_bot,
         })
 
+    (OUT / "classification_manifest.json").write_text(
+        json.dumps({"observed_through": args.observed_through.isoformat()}, indent=2), encoding="utf-8")
     (stage_data("03_reuse_methods") / "selection.json").write_text(
         json.dumps(
             {
@@ -310,7 +320,8 @@ def main() -> None:
         if created is None:
             funnel.append({"repo_id": repo_id, "included": False, "reason": "unknown creation date"})
             continue
-        for year in range(created, 2027):
+        for year in range(created, args.observed_through.year + 1):
+            target_observed = date(year + 1, 12, 31) <= args.observed_through
             in_year = [f for f in repo_forks if f["fork_created_year"] == year]
             changed = [
                 f for f in repo_forks
@@ -322,6 +333,7 @@ def main() -> None:
             contributions = [f for f in repo_forks if f["has_pr"] and f["pr_created_year"] == year + 1]
             merged = [f for f in repo_forks if f["is_pr_merged"] and f["pr_merged_year"] == year + 1]
             panel.append({
+                "target_observed": target_observed,
                 "repo_id": repo_id,
                 "repo": f"{repo['owner']}/{repo['name']}",
                 "year": year,
@@ -333,14 +345,14 @@ def main() -> None:
                 "independent_derivative_forks": len(independent),
                 "target_next_year": int(any(
                     f["is_derivative"] and f["change_year"] == year + 1 for f in repo_forks
-                )),
+                )) if target_observed else None,
                 "target_any_changed_next_year": int(any(
                     (f["is_modified"] and f["change_year"] == year + 1)
                     or (f["has_pr"] and f["pr_created_year"] == year + 1)
                     for f in repo_forks
-                )),
-                "target_contribution_next_year": int(bool(contributions)),
-                "target_pr_merged_next_year": int(bool(merged)),
+                )) if target_observed else None,
+                "target_contribution_next_year": int(bool(contributions)) if target_observed else None,
+                "target_pr_merged_next_year": int(bool(merged)) if target_observed else None,
             })
     (stage_data("03_reuse_methods") / "panel.json").write_text(json.dumps(panel, ensure_ascii=False, indent=1), encoding="utf-8")
     (stage_data("03_reuse_methods") / "selection-funnel.json").write_text(json.dumps(funnel, ensure_ascii=False, indent=1), encoding="utf-8")

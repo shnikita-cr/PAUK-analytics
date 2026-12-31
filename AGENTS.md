@@ -73,7 +73,7 @@ Several studies may live here, each with its own scripts and data.
 ## Layout
 
 - `analysis/common/`: shared configuration and database/API helpers.
-- `analysis/01_descriptive_analytics/` through `analysis/08_research_paper/`: numbered research stages, including `07_5_graph_visualization/`.
+- `analysis/01_descriptive_analytics/` through `analysis/09_research_paper/`: numbered research stages, including `08_competitor_benchmark/`.
 - `config.toml`: locations, Neo4j profiles and cross-stage artifacts.
 - `data/source/`: raw exports and caches; `data/tables/`: shared extracted tables; `data/<stage>/`: stage results. All data stays out of git.
 - `local-instructions/`: research instructions, out of git. Start with `00_Порядок_работы.md`.
@@ -95,6 +95,9 @@ Several studies may live here, each with its own scripts and data.
 
 - Keep scripts in git, data and notes out of it. CSV and datasets sit next to the
   data and land in `.gitignore`.
+- Never cite explicit paths to files outside the repository (absolute paths, sibling
+  helper folders, local instructions) in notebooks, code, docs, presentations or
+  reports. Name tracked repository files by their path from the repository root.
 - Notebook outputs stay in the file. Commit a notebook as it ran, results and
   images included, so the counts can be read without running the kernel again.
 - Code comments in English. Prefer docstrings to inline comments and explain
@@ -115,6 +118,9 @@ Several studies may live here, each with its own scripts and data.
 
 ## Git
 
+- Make intermediate commits during work: after each coherent piece of code,
+  documentation or executed notebooks, commit it before moving on. Do not leave
+  a long run of unrelated edits uncommitted.
 - Commits and local operations (fetch, pull) are allowed as you work. Warn before
   state-changing ones.
 - Commits: Conventional Commits, `type: short description`, atomic by meaning.

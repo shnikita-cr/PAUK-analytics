@@ -59,11 +59,13 @@ of fields, affiliations and contribution records before interpreting findings.
 
 ### Exact betweenness execution
 
-`betweenness_workers` controls independent source batches using spawn processes.
-The checkpoint format and graph fingerprint are unchanged. Results are committed
+When `network_parameters.json` omits `betweenness_workers`, the run picks one
+worker per CPU the machine reports and caps it by the number of source batches.
+Set `betweenness_workers` to override the count. Batches use spawn processes;
+the checkpoint format and graph fingerprint are unchanged. Results are committed
 in source order; completed batches after the last committed prefix may be repeated
-after interruption. Each worker holds a graph copy; choose the worker count
-according to available RAM. All sources are processed without sampling.
+after interruption. Each worker holds a graph copy, so lower the count on
+machines short on RAM. All sources are processed without sampling.
 
 
 ### Restart and memory

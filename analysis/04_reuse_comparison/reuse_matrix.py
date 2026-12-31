@@ -42,6 +42,13 @@ def compute() -> dict:
     if not cited:
         print("warning: no openalex_cited_by.jsonl yet, citation column will be empty")
 
+    publications = load_lines("publications.jsonl")
+    doi_ids = defaultdict(set)
+    for row in publications:
+        if row.get("doi"):
+            doi_ids[row["doi"].lower().removeprefix("https://doi.org/").removeprefix("http://doi.org/")].add(row["id"])
+    ids = {row["id"] for row in publications}
+
     reuse_pairs: dict[tuple[str, str], dict[str, bool]] = defaultdict(
         lambda: {"changed_forks": False, "implements": False, "mentions": False, "cites": False, "cites_in_graph": False}
     )
@@ -54,9 +61,13 @@ def compute() -> dict:
     for row in cited:
         for repo_id in row["source_repos"]:
             if repo_id in selection:
-                flags = reuse_pairs[(repo_id, row["citing_id"])]
+                matches = doi_ids.get((row.get("doi") or "").lower(), set())
+                pub_id = row["citing_id"]
+                if pub_id not in ids and len(matches) == 1:
+                    pub_id = next(iter(matches))
+                flags = reuse_pairs[(repo_id, pub_id)]
                 flags["cites"] = True
-                flags["cites_in_graph"] = bool(row["in_graph"])
+                flags["cites_in_graph"] |= bool(row["in_graph"])
 
     repos: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for (repo_id, pub_id), flags in reuse_pairs.items():
@@ -94,10 +105,10 @@ def compute() -> dict:
         writer.writerows((a, b, overlap[a][b]) for a in WAYS for b in WAYS)
 
     github_only = sum(
-        1 for r in repos.values() if r.get("changed_forks") and not (r.get("implements") or r.get("mentions") or r.get("cites"))
+        1 for r in repos.values() if r.get("changed_forks") and not (r.get("mentions") or r.get("cites"))
     )
     science_only = sum(
-        1 for r in repos.values() if (r.get("implements") or r.get("mentions") or r.get("cites")) and not r.get("changed_forks")
+        1 for r in repos.values() if (r.get("mentions") or r.get("cites")) and not r.get("changed_forks")
     )
     return {
         "selection": selection, "forks": forks, "reuse_pairs": reuse_pairs, "repos": repos,

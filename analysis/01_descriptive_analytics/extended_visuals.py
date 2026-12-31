@@ -6,7 +6,7 @@ import pandas as pd
 import seaborn as sns
 from figure_export import show_figures
 from IPython.display import Markdown, display
-from visuals import COLORS, groups, integer_ticks
+from visuals import COLORS, fmt, groups, integer_ticks
 
 
 def show_table(title, frame):
@@ -27,8 +27,10 @@ def finish(fig):
 
 def correlation_report(frame, fields, title):
     labels = list(fields.values())
-    fig, axes = plt.subplots(2, 2, figsize=(max(7.8, min(13, 4 + len(labels)*.85)), max(5.5, min(11, 3 + len(labels)*.61))), layout="constrained")
-    for ax, (name, part) in zip(axes.flat, groups(frame), strict=True):
+    parts = [(name, part) for name, part in groups(frame) if not part.empty] or [("Вся выборка", frame)]
+    rows, columns = (2, 2) if len(parts) <= 4 else (int(np.ceil(len(parts) / 2)), 2)
+    fig, axes = plt.subplots(rows, columns, figsize=(max(7.8, min(15, 4 + len(labels)*.9)), max(5.5, min(13, 3 + len(labels)*.75))), layout="tight")
+    for ax, (name, part) in zip(axes.flat, parts, strict=False):
         values = part[list(fields)].apply(pd.to_numeric, errors="coerce").rename(columns=fields)
         counts = values.notna().astype(int).T @ values.notna().astype(int)
         rho = values.corr(method="spearman", min_periods=3)
@@ -51,64 +53,64 @@ def correlation_report(frame, fields, title):
             mask=rho.isna(),
             square=True,
             linewidths=0.3,
-            cbar=False,
             ax=ax,
             annot_kws={"size": 9},
+            cbar_kws={"shrink": 0.7, "label": "ρ Спирмена"},
         )
         ax.tick_params(axis="x", rotation=40, labelsize=8)
         for label in ax.get_xticklabels():
             label.set_ha("right")
         ax.tick_params(axis="y", rotation=0, labelsize=8)
-    from matplotlib.cm import ScalarMappable
-    from matplotlib.colors import Normalize
-
-    fig.colorbar(
-        ScalarMappable(norm=Normalize(-1, 1), cmap=sns.color_palette("vlag", as_cmap=True)),
-        ax=axes,
-        shrink=0.7,
-        label="ρ Спирмена",
-    )
-    fig.suptitle(title, size=14)
+    for ax in axes.flat[len(parts):]:
+        ax.set_axis_off()
+    fig.suptitle(f"{title} | Spearman correlation, at least 3 pairs", size=14)
     finish(fig)
 
 
-def scatter_pairs(frame, x, y, xlabel, ylabel, percentile=0.95):
-    values = frame[[x, y]].dropna()
-    limits = values.quantile(percentile)
-    cropped = values.le(limits).all(axis=1)
-    zoom = bool((~cropped).any() and values[cropped][x].nunique() > 1 and values[cropped][y].nunique() > 1)
-    fig, axes = plt.subplots(4, 2 if zoom else 1, figsize=(10.7 if zoom else 7.5, 11.5), squeeze=False, layout="constrained")
-    for i, (name, part) in enumerate(groups(frame)):
-        pair = part[[x, y]].dropna()
-        views = [("Полный диапазон", pair)]
-        if zoom:
-            views += [
-                (f"До P{percentile * 100:g}: X ≤ {limits[x]:g}; Y ≤ {limits[y]:g}", pair[pair.le(limits).all(axis=1)])
-            ]
-        for ax, (subtitle, view) in zip(axes[i], views, strict=True):
-            ax.set_title(f"{name}\n{subtitle}\nПар: {len(view)}; исключено: {len(pair) - len(view)}", fontsize=11)
-            if view.empty:
+def pair_boxes(frame, x, y, xlabel, ylabel, percentile=0.95):
+    """Median and quartiles of Y per interval of X, split by repository group."""
+    bins = pd.cut(frame[x], [-0.5, 0.5, 1.5, 2.5, np.inf], labels=["0", "1", "2", "3 и больше"])
+    cap = float(frame[y].quantile(percentile))
+    parts = groups(frame)
+    views = [("Полный диапазон", None)]
+    if cap < frame[y].max():
+        views.append((f"До P{percentile * 100:g} = {cap:g}", cap))
+    fig, axes = plt.subplots(len(parts), len(views), figsize=(5.5 * len(views), 2.9 * len(parts)),
+                             squeeze=False, layout="constrained")
+    for i, (name, part) in enumerate(parts):
+        data = pd.DataFrame({"bin": bins.loc[part.index], "value": pd.to_numeric(part[y], errors="coerce")}).dropna()
+        for j, (subtitle, limit) in enumerate(views):
+            ax = axes[i, j]
+            series = {}
+            excluded = 0
+            for label in bins.cat.categories:
+                values = data.loc[data.bin.eq(label), "value"]
+                if limit is not None:
+                    excluded += int(values.gt(limit).sum())
+                    values = values[values.le(limit)]
+                series[label] = values.to_numpy(dtype=float)
+            if not any(len(values) for values in series.values()):
                 empty(ax)
             else:
-                sns.scatterplot(
-                    data=view, x=x, y=y, color=COLORS[i], s=15, alpha=0.35, linewidth=0, rasterized=True, edgecolor="white", ax=ax
-                )
-                # Common ranges support direct comparison between groups.
-                for field, setter in [(x, ax.set_xlim), (y, ax.set_ylim)]:
-                    upper = limits[field] if subtitle != "Полный диапазон" else values[field].max()
-                    setter(-max(0.3, upper * 0.025), max(1, upper * 1.06))
-                integer_ticks(ax, "x")
+                ax.boxplot(list(series.values()), positions=range(1, len(series) + 1), widths=.5,
+                           showfliers=False, patch_artist=True, manage_ticks=False,
+                           boxprops={"facecolor": COLORS[i], "alpha": .75},
+                           medianprops={"color": "#243447"})
+                ax.set_xticks(range(1, len(series) + 1),
+                              [f"{label}\n({fmt(len(series[label]))})" for label in series])
+                upper = limit if limit is not None else max(1.0, float(frame[y].max()))
+                ax.set_ylim(0, upper * 1.08)
                 integer_ticks(ax, "y")
-            ax.set_xlabel(xlabel)
-            ax.set_ylabel(ylabel)
-    fig.suptitle(f"{ylabel} и {xlabel}", size=14)
+                suffix = f"; исключено: {fmt(excluded)}" if limit is not None else ""
+                ax.set_title(f"{name} | {subtitle}{suffix}", fontsize=10)
+            ax.set_xlabel(xlabel, fontsize=9)
+            ax.set_ylabel(ylabel, fontsize=9)
+    fig.suptitle(f"{ylabel} по числу: {xlabel}. Интервалы значений по X: 0, 1, 2, 3 и больше", size=14)
     finish(fig)
 
 
-def concentration(frame, field, title):
-    rows = []
-    fig, ax = plt.subplots(figsize=(8, 4.3), layout="constrained")
-    ax.plot([0, 100], [0, 100], ls="--", lw=1, color="#999999", label="Равномерное распределение")
+def concentration(frame, field, title, *, min_objects=5, zoom=20):
+    rows, drawings = [], []
     for i, (name, part) in enumerate(groups(frame)):
         s = np.sort(pd.to_numeric(part[field], errors="coerce").dropna().to_numpy(dtype=float))
         assert (s >= 0).all()
@@ -119,28 +121,34 @@ def concentration(frame, field, title):
             row[f"Верхние {proportion * 100:g}%, доля суммы, %"] = (
                 round(100 * s[-k:].sum() / total, 2) if total else np.nan
             )
-        row["Джини"] = (
+        row["Gini"] = (
             round(float((2 * np.dot(np.arange(1, len(s) + 1), s) / total - len(s) - 1) / len(s)), 3)
             if total
             else np.nan
         )
+        if len(s) >= min_objects and total:
+            drawings.append((name, s, total, row["Gini"], COLORS[i % len(COLORS)]))
         rows.append(row)
-        if total:
-            ax.plot(
-                np.arange(len(s) + 1) / len(s) * 100,
-                np.r_[0, np.cumsum(s)] / total * 100,
-                lw=2,
-                color=COLORS[i],
-                label=f"{name} (n={len(s)}; Джини={row['Джини']:.3f})",
-            )
-    ax.set(
-        xlabel="Доля объектов, % (от меньшего значения к большему)",
-        ylabel="Накопленная доля суммы, %",
-        xlim=(0, 100),
-        ylim=(0, 100),
-    )
-    ax.legend(loc="upper left", fontsize=9)
-    ax.set_title(title)
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.4), layout="constrained")
+    for ax in axes:
+        ax.plot([0, 100], [0, 100], ls="--", lw=1, color="#333333", label="Равномерное распределение")
+    for name, s, total, gini, color in drawings:
+        share = np.arange(len(s) + 1) / len(s) * 100
+        cumulative = np.r_[0, np.cumsum(s)] / total * 100
+        for ax in axes:
+            ax.plot(share, cumulative, lw=2, color=color, label=f"{name} (n={len(s)}; Gini={gini:.3f})")
+    for ax, (subtitle, upper) in zip(axes, [("Весь диапазон: 0-100% объектов", 100),
+                                            (f"Увеличение: 0-{zoom}% объектов", zoom)], strict=True):
+        ax.set(xlabel="Доля объектов выборки, % (от меньшего значения к большему)",
+               ylabel="Накопленная доля суммы, %", xlim=(0, upper), ylim=(0, 100), title=subtitle)
+        integer_ticks(ax, "x")
+    axes[0].legend(loc="upper left", fontsize=8)
+    axes[1].legend(loc="upper left", fontsize=8)
+    if not drawings:
+        axes[0].text(.5, .5, "Нет групп с достаточным числом объектов", transform=axes[0].transAxes, ha="center")
+    dropped = [name for name, part in groups(frame) if 0 < len(part) < min_objects]
+    caption = f" | группы меньше {min_objects} объектов не показаны: {', '.join(dropped)}" if dropped else ""
+    fig.suptitle(title + caption, fontsize=14)
     show_table(f"Концентрация: {title}", pd.DataFrame(rows))
     finish(fig)
 
@@ -194,9 +202,11 @@ def distributions(frame, field, title, percentile=0.95):
 
 
 def yearly_chart(tables, title, unit):
-    fig, axes = plt.subplots(2, 2, figsize=(10.8, 6.3), layout="constrained")
+    columns = 2 if len(tables) > 1 else 1
+    rows = int(np.ceil(len(tables) / columns))
+    fig, axes = plt.subplots(rows, columns, figsize=(5.4 * columns, 3.15 * rows), layout="constrained")
     max_value = max([int(d[unit].max()) for _, d in tables if len(d)] + [1])
-    for i, (ax, (group, table)) in enumerate(zip(axes.flat, tables, strict=True)):
+    for i, (ax, (group, table)) in enumerate(zip(axes.flat, tables, strict=False)):
         if table.empty:
             empty(ax)
         else:
@@ -207,5 +217,7 @@ def yearly_chart(tables, title, unit):
         ax.set_title(group, fontsize=11)
         ax.set_xlabel("Год публикации")
         ax.set_ylabel(unit)
+    for ax in axes.flat[len(tables):]:
+        ax.set_axis_off()
     fig.suptitle(title, fontsize=14)
     finish(fig)

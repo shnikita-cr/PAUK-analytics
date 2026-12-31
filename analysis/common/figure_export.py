@@ -14,6 +14,8 @@ def configure_figure_export(root: Path, stage: str, notebook: str) -> Path:
     global _directory, _numbers
     _directory = root / "data" / "figures" / stage / notebook
     _directory.mkdir(parents=True, exist_ok=True)
+    for stale in _directory.glob("*.jpg"):
+        stale.unlink()  # a rerun must not leave figures of a previous naming behind
     _numbers = count(1)
     return _directory
 

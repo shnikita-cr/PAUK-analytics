@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAUK graph sandbox</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #202020; }
+  header { padding: 8px 12px; border-bottom: 1px solid #ddd; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; }
+  header .meta { color: #666; }
+  main { display: flex; height: calc(100vh - 42px); }
+  #panel { width: 380px; min-width: 380px; border-right: 1px solid #ddd; overflow: auto; padding: 10px; }
+  #stage { position: relative; flex: 1; }
+  #canvas { position: absolute; inset: 0; }
+  #toolbar { position: absolute; z-index: 2; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #legend { position: absolute; z-index: 2; bottom: 8px; left: 8px; background: rgba(255,255,255,.92); border: 1px solid #ddd; border-radius: 4px; padding: 6px 8px; }
+  #legend div { display: flex; align-items: center; gap: 6px; }
+  #legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  section { border: 1px solid #e2e2e2; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  section h2 { font-size: 13px; margin: 0 0 6px; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], select { width: 100%; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; }
+  button { padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px; background: #f7f7f7; cursor: pointer; }
+  button:hover { background: #eee; }
+  ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+  li { padding: 3px 4px; border-bottom: 1px solid #f0f0f0; display: flex; gap: 6px; align-items: center; }
+  li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; color: #666; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .row > * { min-width: 0; }
+  table.props { width: 100%; border-collapse: collapse; }
+  table.props td { vertical-align: top; padding: 1px 4px; word-break: break-word; }
+  table.props td:first-child { color: #666; white-space: nowrap; }
+  .muted { color: #888; }
+  .truncated { color: #a05000; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PAUK: subgraph sandbox</h1>
+  <span class="meta" id="meta">loading…</span>
+</header>
+<main>
+  <aside id="panel">
+    <section>
+      <h2>Search</h2>
+      <input type="text" id="search" placeholder="identifier, title, name, DOI">
+      <ul id="searchResults"></ul>
+    </section>
+    <section>
+      <h2>Node card</h2>
+      <div id="card" class="muted">no node selected</div>
+    </section>
+    <section>
+      <h2>Neighbors</h2>
+      <div class="row">
+        <select id="direction"><option value="both">both directions</option><option value="out">outgoing</option><option value="in">incoming</option></select>
+        <select id="relType"></select>
+      </div>
+      <div class="row"><label><input type="checkbox" id="candidates"> show candidates</label></div>
+      <div class="row"><span id="neighborTotal" class="muted">no node</span></div>
+      <ul id="neighbors"></ul>
+      <div class="row"><button id="addSelected">add selected</button></div>
+    </section>
+    <section>
+      <h2>Paths</h2>
+      <input type="text" id="pathFrom" placeholder="from: identifier or title">
+      <ul id="pathFromResults"></ul>
+      <input type="text" id="pathTo" placeholder="to: identifier or title">
+      <ul id="pathToResults"></ul>
+      <div class="row">
+        <input type="number" id="pathLen" value="3" min="1" max="5" style="width:70px">
+        <button id="findPaths">find paths</button>
+      </div>
+      <ul id="paths"></ul>
+    </section>
+  </aside>
+  <div id="stage">
+    <div id="toolbar">
+      <button id="edgesBetween">edges between selected</button>
+      <button id="removeSelected">remove node</button>
+      <button id="clear">clear</button>
+      <button id="export">export</button>
+    </div>
+    <div id="canvas"></div>
+    <div id="legend"></div>
+  </div>
+</main>
+<script type="module">
+import Graph from "https://esm.sh/graphology@0.26.0";
+import Sigma from "https://esm.sh/sigma@3.0.2";
+
+const COLORS = {
+  Person: "#0072B2", Repository: "#D55E00", Publication: "#009E73",
+  GitHubProfile: "#CC79A7", Department: "#E69F00", Organization: "#56B4E9",
+  LinkCandidate: "#7F7F7F",
+};
+const colorOf = (label) => COLORS[label] || "#444444";
+
+const graph = new Graph();
+const canvas = document.getElementById("canvas");
+const renderer = new Sigma(graph, canvas, { renderLabels: true, labelDensity: 0.6 });
+const state = { current: null, pathFrom: null, pathTo: null };
+
+async function api(path, params) {
+  const url = new URL(path, location.origin);
+  for (const [key, value] of Object.entries(params || {})) url.searchParams.set(key, value);
+  const response = await fetch(url);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || response.statusText);
+  return payload;
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function place(id, nearId) {
+  if (nearId && graph.hasNode(nearId)) {
+    const base = graph.getNodeAttributes(nearId);
+    return { x: base.x + (Math.random() - 0.5) * 0.4, y: base.y + (Math.random() - 0.5) * 0.4 };
+  }
+  return { x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 };
+}
+
+function addNode(node, nearId) {
+  if (!graph.hasNode(node.id)) {
+    graph.addNode(node.id, {
+      ...place(node.id, nearId), size: 7, color: colorOf(node.label),
+      label: node.title, nodeLabel: node.label,
+    });
+  }
+  return node.id;
+}
+
+function addEdge(edge) {
+  if (graph.hasNode(edge.source) && graph.hasNode(edge.target) && !graph.hasEdge(edge.rel_id)) {
+    graph.addEdgeWithKey(edge.rel_id, edge.source, edge.target, {
+      size: 1, color: edge.confirmed === false ? "#e6b800" : "#cccccc", relType: edge.type,
+    });
+  }
+}
+
+// --- search -----------------------------------------------------------------
+async function runSearch(query, list, onPick) {
+  list.replaceChildren();
+  if (query.trim().length < 2) return;
+  const { items } = await api("/api/search", { q: query, limit: 15 });
+  for (const item of items) {
+    const row = element("li");
+    const pick = element("button", "grow");
+    pick.textContent = `${item.title}`;
+    pick.title = item.id;
+    pick.onclick = () => onPick(item);
+    row.append(pick, element("span", "tag", item.label));
+    list.append(row);
+  }
+}
+
+const searchInput = document.getElementById("search");
+const searchResults = document.getElementById("searchResults");
+let searchTimer = null;
+searchInput.oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => runSearch(searchInput.value, searchResults, (item) => openNode(item.id)), 200);
+};
+
+// --- node card and neighbors ------------------------------------------------
+async function openNode(id) {
+  state.current = id;
+  const card = await api("/api/node", { id });
+  renderCard(card);
+  await loadNeighbors();
+  highlightSelection();
+}
+
+function renderCard(card) {
+  const box = document.getElementById("card");
+  box.replaceChildren();
+  box.append(element("div", null, card.title));
+  box.append(element("div", "muted", `${card.label} · ${card.id}`));
+  box.append(element("div", "muted", `in ${card.degree.in} · out ${card.degree.out}`));
+  const table = element("table", "props");
+  const entries = Object.entries(card.properties).slice(0, 40);
+  for (const [key, value] of entries) {
+    const row = document.createElement("tr");
+    row.append(element("td", null, key));
+    const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+    row.append(element("td", null, text.length > 400 ? text.slice(0, 400) + "…" : text));
+    table.append(row);
+  }
+  box.append(table);
+  if (Object.keys(card.properties).length > entries.length) box.append(element("div", "muted", "properties truncated"));
+}
+
+async function loadNeighbors() {
+  const list = document.getElementById("neighbors");
+  const total = document.getElementById("neighborTotal");
+  const addButton = document.getElementById("addSelected");
+  list.replaceChildren();
+  if (!state.current) { total.textContent = "no node"; addButton.disabled = true; return; }
+  const payload = await api("/api/neighbors", {
+    id: state.current,
+    direction: document.getElementById("direction").value,
+    type: document.getElementById("relType").value,
+    candidates: document.getElementById("candidates").checked ? "1" : "0",
+    limit: 200,
+  });
+  total.textContent = `${payload.total} relationships` + (payload.truncated ? " (showing first 200)" : "");
+  addButton.disabled = payload.items.length === 0;
+  for (const item of payload.items) {
+    const row = element("li");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.dataset.relId = item.rel_id;
+    const open = element("button", "grow", `${item.direction === "out" ? "→" : "←"} ${item.neighbor.title}`);
+    open.title = `${item.type} · ${item.neighbor.id}`;
+    open.onclick = () => openNode(item.neighbor.id);
+    row.append(check, open, element("span", "tag", item.type));
+    if (!item.confirmed) row.append(element("span", "truncated", "candidate"));
+    if (item.date) row.append(element("span", "tag", item.date));
+    list.append(row);
+  }
+  addButton.onclick = () => addSelectedNeighbors(payload.items);
+}
+
+function addSelectedNeighbors(items) {
+  const byRel = new Map(items.map((item) => [item.rel_id, item]));
+  for (const check of document.querySelectorAll("#neighbors input:checked")) {
+    const item = byRel.get(check.dataset.relId);
+    if (!item) continue;
+    addNode(item.neighbor, state.current);
+    const outgoing = item.direction === "out";
+    addEdge({ rel_id: item.rel_id, type: item.type, source: outgoing ? state.current : item.neighbor.id,
+              target: outgoing ? item.neighbor.id : state.current, confirmed: item.confirmed });
+    check.checked = false;
+  }
+  renderer.refresh();
+}
+
+for (const id of ["direction", "relType", "candidates"]) {
+  document.getElementById(id).onchange = () => { if (state.current) loadNeighbors(); };
+}
+
+// --- canvas interaction -----------------------------------------------------
+function highlightSelection() {
+  graph.forEachNode((node, attributes) => graph.setNodeAttribute(node, "size", node === state.current ? 12 : 7));
+  renderer.refresh();
+}
+renderer.on("clickNode", ({ node }) => openNode(node));
+
+document.getElementById("removeSelected").onclick = () => {
+  if (state.current && graph.hasNode(state.current)) graph.dropNode(state.current);
+  state.current = null;
+  renderer.refresh();
+};
+document.getElementById("clear").onclick = () => { graph.clear(); state.current = null; renderer.refresh(); };
+
+document.getElementById("edgesBetween").onclick = async () => {
+  const { items } = await api("/api/edges", { ids: graph.nodes().join(",") });
+  for (const item of items) addEdge(item);
+  renderer.refresh();
+};
+
+document.getElementById("export").onclick = () => {
+  const nodes = graph.mapNodes((id, attributes) => ({ id, label: attributes.nodeLabel,
+    title: attributes.label, x: attributes.x, y: attributes.y }));
+  const edges = graph.mapEdges((id, attributes, source, target) => ({ id, source, target,
+    type: attributes.relType }));
+  const blob = new Blob([JSON.stringify({ nodes, edges }, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "pauk_subgraph.json";
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+
+// --- paths ------------------------------------------------------------------
+async function attachPathSearch(inputId, listId, key) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+  let timer = null;
+  input.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => runSearch(input.value, list, (item) => {
+      state[key] = item; input.value = item.title; list.replaceChildren();
+    }), 200);
+  };
+}
+attachPathSearch("pathFrom", "pathFromResults", "pathFrom");
+attachPathSearch("pathTo", "pathToResults", "pathTo");
+
+document.getElementById("findPaths").onclick = async () => {
+  const list = document.getElementById("paths");
+  list.replaceChildren();
+  if (!state.pathFrom || !state.pathTo) { list.append(element("li", "muted", "select both nodes")); return; }
+  const payload = await api("/api/paths", { from: state.pathFrom.id, to: state.pathTo.id,
+    max_len: document.getElementById("pathLen").value, limit: 10 });
+  if (!payload.paths.length) list.append(element("li", "muted", "no paths found"));
+  payload.paths.forEach((path, index) => {
+    const row = element("li");
+    const add = element("button", "grow", `path ${index + 1}: ${path.edges.map((edge) => edge.type).join(" → ")}`);
+    add.onclick = () => {
+      path.nodes.forEach((node) => addNode(node));
+      path.edges.forEach((edge) => addEdge({ ...edge, confirmed: true }));
+      renderer.refresh();
+    };
+    row.append(add);
+    list.append(row);
+  });
+};
+
+// --- start ------------------------------------------------------------------
+const meta = await api("/api/meta");
+document.getElementById("meta").textContent =
+  `${meta.nodes} nodes · ${meta.relationships} relationships · local dump: read-only`;
+const typeSelect = document.getElementById("relType");
+typeSelect.append(new Option("all relationships", ""));
+for (const type of meta.relationship_types) typeSelect.append(new Option(type, type));
+const legend = document.getElementById("legend");
+for (const label of meta.labels) {
+  const row = element("div");
+  const dot = element("i");
+  dot.style.background = colorOf(label);
+  row.append(dot, element("span", null, label));
+  legend.append(row);
+}
+</script>
+</body>
+</html>
