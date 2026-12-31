@@ -17,9 +17,13 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-VARIANTS = {"GNN-G": [], "GNN-G+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span", "citations_to_year"],
+NO_STRUCTURE = "GNN-no-structure"
+VARIANTS = {"GNN-G": [], "GNN-G+A": [*AUTHOR_FIELDS],
+            "GNN-G+S": ["publication_count", "publication_year_span", "citations_to_year"],
+            "GNN-G+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span", "citations_to_year"],
             "GNN-G+GH+A+S": [*AUTHOR_FIELDS, "publication_count", "publication_year_span", "citations_to_year",
-                            "age_years", "forks_to_year", "commits_to_year", "stars_to_year"]}
+                            "age_years", "forks_to_year", "commits_to_year", "stars_to_year"],
+            NO_STRUCTURE: []}
 SEEDS = (42, 43, 44)
 
 
@@ -95,8 +99,8 @@ def network(torch, extra):
     return GraphSAGE()
 
 
-def run_target(frame, target, variant, seed, root, torch, device, epochs):
-    fields = VARIANTS[variant]
+def run_target(frame, target, variant, seed, root, torch, device, epochs, variants=VARIANTS):
+    fields = variants[variant]
     outputs, predictions = [], []
 
     @lru_cache(maxsize=2)
@@ -114,6 +118,10 @@ def run_target(frame, target, variant, seed, root, torch, device, epochs):
             x = nodes.clone()
             if variant == "GNN-G":
                 x[:, 3] = 0
+            if variant == NO_STRUCTURE:
+                # No adjacency and no degree features; the author-count column stays.
+                adj = adj * 0
+                x[:, 1:3] = 0
             ids = torch.tensor([index[rid] for rid in part.repo_id], dtype=torch.long, device=device)
             values = prep.transform(part[fields]) if fields else np.empty((len(part), 0))
             features = torch.tensor(values, dtype=torch.float32, device=device)
