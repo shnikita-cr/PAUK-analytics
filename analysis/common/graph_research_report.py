@@ -21,7 +21,7 @@ def percent(frame):
     rates = {"average_precision", "roc_auc", "f1", "prevalence", "share", "precision", "recall",
              "precision_at_10", "precision_at_20", "precision_at_50",
              "recall_at_10", "recall_at_20", "recall_at_50", "top_overlap_at_10",
-             "top_overlap_at_20", "top_overlap_at_50"}
+             "top_overlap_at_20", "top_overlap_at_50", "baseline_ap", "extended_ap"}
     differences = {"mean_ap_delta", "ci_low", "ci_high", "ap_delta"}
     for column in result.columns:
         if column in rates:
